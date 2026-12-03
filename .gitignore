@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+*.egg-info/
+.env
+credentials.json
+token.json
+data/
+.pytest_cache/
+
+# real email data: never commit
+eval/labeled_emails.csv
+*.db
+*.log.jsonl
+
+# uploaded attachments (resume etc.): never commit
+attachments/
+
+# real alert emails used for parser development: never commit
+tests/fixtures_private/
+
+token*.json
+
+# your real job profile (read by the job scorer): never commit
+profile.md

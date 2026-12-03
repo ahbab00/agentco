@@ -1,0 +1,8 @@
+{# Job scoring progress. Polls itself only while scoring runs. #}
+<span id="score-status" class="check"
+  {% if score.status == 'running' %}hx-get="/jobs/score/status" hx-trigger="every 1s" hx-swap="outerHTML" data-poll="job" data-max="900"{% endif %}>
+  {% if score.status == 'running' %}<span class="spinner" aria-hidden="true"></span> <span class="check-note" aria-live="polite">{{ score.progress or 'Scoring…' }}</span>
+  {% elif score.error %}<span class="check-note check-err" role="alert">Scoring failed: {{ score.error }}</span>
+  {% elif score.result %}<span class="check-note">Scored: {{ score.result.scored }} by the model, {{ score.result.by_rule }} by your profile's rules{% if score.result.unscored %}, {{ score.result.unscored }} unscored (invalid answer){% endif %}{% if score.result.failed %}, {{ score.result.failed }} failed{% endif %}. <a href="/jobs">Reload</a></span>
+  {% endif %}
+</span>

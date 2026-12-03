@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% from "_apply.html" import apply_control with context %}
+{% block title %}{{ j.title }} &middot; Jobs &middot; agentco<aside id="apply-panel" class="apply-panel" hidden aria-live="polite"></aside>
+{% endblock %}
+{% block content %}
+<p><a href="/jobs">&larr; Jobs</a></p>
+<h1>{{ j.title }} <span class="apply-cell">{{ apply_control(j, '/jobs/' ~ j.id) }}</span></h1>
+<p class="note">{{ j.company or '(company unknown)' }}{% if j.location %} &middot; {{ j.location }}{% endif %} &middot; {{ j.source_label }}</p>
+{% if notice %}<p class="flash">{{ notice }}</p>{% endif %}
+{% if message %}<p class="flash">{{ message }}</p>{% endif %}
+
+{% if j.flags %}<p class="error">Scam-style wording was found in this listing: {{ j.flags|join(', ') }}. Be careful before sharing anything about yourself.</p>{% endif %}
+
+<section class="card">
+  <h2>Status</h2>
+  <form method="post" action="/jobs/{{ j.id }}/status" class="inline status-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <select name="status" aria-label="Status">
+      {% for k, label in j.statuses %}<option value="{{ k }}" {% if j.status == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <button class="btn primary">Save status</button>
+  </form>
+  {% if j.applied_at %}<span class="note">Applied on {{ j.applied_text }}</span>{% endif %}
+  {% if j.follow_up %}<span class="rb rb-warn">follow up</span> <span class="note">No reply in a week since you applied.</span>{% endif %}
+  {% if j.suggestion %}
+  <form method="post" action="/jobs/{{ j.id }}/status" class="inline suggestion">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="status" value="{{ j.suggestion.status }}">
+    <span class="note">A {{ j.suggestion.kind }} invite arrived. Suggested status: <strong>{{ j.suggestion.status }}</strong>. Nothing changes unless you click.</span>
+    <button class="btn">Apply this status</button>
+  </form>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Details</h2>
+  <dl>
+    <dt>Deadline</dt><dd>{% if j.deadline %}{{ j.deadline_text }} <em class="rel-t {{ 'overdue' if j.overdue }}">{{ j.countdown }}</em>{% else %}not stated{% endif %}</dd>
+    <dt>Application email</dt><dd>{% if j.app_email %}<code>{{ j.app_email }}</code> <span class="note">stated in the listing; shown as text only</span>{% else %}none listed{% endif %}</dd>
+    {% for k, v in j.extra.items() if k not in ('flags', 'badges', 'work_mode') %}<dt>{{ k|capitalize }}</dt><dd>{{ v }}</dd>{% endfor %}
+    <dt>Listing</dt><dd>{% if j.link %}<a href="{{ j.link.url }}" target="_blank" rel="noopener noreferrer nofollow">Open on {{ j.link.host }}</a>
+      <span class="note">opens in your own browser when you click; the app never visits it</span>{% else %}no safe link{% endif %}</dd>
+    <dt>Experience</dt><dd>{% if j.experience_text %}{{ j.experience_text }}{% if j.experience_min_years is not none %} <span class="note">(minimum {{ j.experience_min_years }} year{{ '' if j.experience_min_years == 1 else 's' }})</span>{% endif %}{% else %}not stated{% endif %}</dd>
+    {% if j.work_mode %}<dt>Work mode</dt><dd>{{ j.work_mode }}</dd>{% endif %}
+    {% if j.badges %}<dt>Labels</dt><dd>{% for b in j.badges %}<span class="chip">{{ b|replace('_', ' ') }}</span> {% endfor %}</dd>{% endif %}
+    <dt>Fit</dt><dd>{% if j.fit %}<span class="tag fit-{{ j.fit }}">{{ j.fit_label }}</span> {{ j.fit_reason }}
+        {% if j.resume_tags %}<div class="dim">Best resume: {{ j.resume_tags|join(', ') }}</div>{% endif %}
+        {% elif j.score_status == 'unscored' %}<span class="rb rb-warn">unscored</span> <span class="dim">{{ j.fit_reason }}</span>
+        {% else %}<span class="dim">not scored yet</span>{% endif %}
+        <form method="post" action="/jobs/{{ j.id }}/rescore" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn" title="Score this listing again with your current profile">Rescore</button>
+        </form>
+        <span class="note">A suggestion only: it never changes the status.</span></dd>
+  </dl>
+</section>
+
+<section class="card">
+  <h2>Job description</h2>
+  <p class="note">Paste the description from the job page yourself (the app never opens or fetches job pages). It is kept as untrusted text, used to score this listing and to write the apply package.</p>
+  <form method="post" action="/jobs/{{ j.id }}/description">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <textarea name="description" rows="8" maxlength="20000" aria-label="Job description">{{ j.description }}</textarea>
+    <button class="btn">Save description and rescore</button>
+    {% if j.description_email %}<span class="note">Application email found in it: <code>{{ j.description_email }}</code></span>{% endif %}
+  </form>
+</section>
+
+{% include "_package.html" %}
+
+{% if j.invites %}
+<section class="card">
+  <h2>Invites</h2>
+  <ul class="plain">
+  {% for i in j.invites %}
+    <li><span class="chip kind-{{ i.kind }}">{{ 'Assessment' if i.kind == 'assessment' else 'Interview' }}</span>
+      <strong>{{ i.company_label }}</strong>{% if i.title %} &middot; {{ i.title }}{% endif %}
+      {% for f in i.flags %}<span class="rb rb-warn">{{ f }}</span> {% endfor %}
+      {% if i.deadline %}due {{ i.deadline_text_label }} <em class="rel-t">{{ i.countdown }}</em>
+      {% elif i.deadline_text %}<span class="dim">{{ i.deadline_text }}</span>
+      {% else %}<span class="dim">no deadline</span>{% endif %}
+      {% if i.link_safe %}<a href="{{ i.link_safe.url }}" target="_blank" rel="noopener noreferrer nofollow">open on {{ i.link_safe.host }}</a>{% endif %}
+      <a class="dim" href="/thread/{{ i.thread_id }}">the email</a></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Related emails</h2>
+  <ul class="plain">
+  {% for t in j.threads_list %}
+    <li><span class="chip">{{ t.role_label }}</span> <a href="/thread/{{ t.thread_id }}">{{ t.subject }}</a></li>
+  {% else %}<li class="note">None yet.</li>{% endfor %}
+  </ul>
+  <form method="post" action="/jobs/{{ j.id }}/link-thread" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>Link another email by thread id <input type="text" name="thread_id" maxlength="32" placeholder="e.g. 18c3f2a9b4d5e6f7" autocomplete="off"></label>
+    <button class="btn">Link</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>History</h2>
+  <ul class="plain">
+  {% for e in j.events %}
+    <li class="dim">{{ e.at }} &middot; {{ e.kind }}{% if e.new %}: {% if e.old %}{{ e.old }} &rarr; {% endif %}{{ e.new }}{% endif %}{% if e.note %} &middot; {{ e.note }}{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endblock %}

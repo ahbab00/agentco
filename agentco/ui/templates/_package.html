@@ -1,0 +1,38 @@
+{# The apply package of one listing. Polls itself only while it is being written. Text for you to copy: nothing is submitted. #}
+<section class="card package" id="package"
+  {% if pkg_state.status == 'running' %}hx-get="/jobs/{{ j.id }}/package" hx-trigger="every 2s" hx-swap="outerHTML" data-poll="job" data-max="300"{% endif %}>
+  <h2>Apply package</h2>
+  <p class="note">Written from your {{ 'profile.md' }} and this listing{% if j.description %} plus the description you pasted{% endif %}, only when you click. Copy it into the job site yourself; nothing is submitted anywhere. Every text is checked: no skill or experience that is not in your profile.</p>
+  {% if pkg_state.status == 'running' %}
+    <p class="progress"><span class="spinner" aria-hidden="true"></span> Writing{% if pkg_state.part %} the {{ j.parts[pkg_state.part] }}{% endif %}&hellip; this takes 10-30 seconds.</p>
+  {% else %}
+    {% if pkg_state.error %}<p class="error">{{ pkg_state.error }}</p>{% endif %}
+    <form method="post" action="/jobs/{{ j.id }}/package" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn {{ 'primary' if not j.package }}">{{ 'Regenerate all' if j.package else 'Generate apply package' }}</button>
+    </form>
+  {% endif %}
+  {% if j.package %}
+    <p><strong>Resume to use:</strong> {{ j.package.resume_tag or 'no resume in your Attachments library yet' }}</p>
+    {% for key, label in j.parts.items() %}
+    <div class="pkg-part">
+      <div class="pkg-head"><strong>{{ label }}</strong>
+        <button type="button" class="btn" data-copy="pkg-{{ key }}">Copy</button>
+        {% if pkg_state.status != 'running' %}
+        <form method="post" action="/jobs/{{ j.id }}/package" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="part" value="{{ key }}">
+          <button class="btn">Regenerate</button>
+        </form>{% endif %}
+      </div>
+      <pre class="v-body" id="pkg-{{ key }}">{{ j.package[key] }}</pre>
+    </div>
+    {% endfor %}
+    {% if j.apply_email %}
+    <form method="post" action="/jobs/{{ j.id }}/apply-email" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn primary" title="Opens a composed email to {{ j.apply_email }} with the cover note and the resume attached. You review and approve it; the sending switch applies.">Draft application email</button>
+      <span class="note">to <code>{{ j.apply_email }}</code>{% if j.description_email and not j.app_email %} (from the description you pasted){% endif %}</span>
+    </form>
+    {% endif %}
+  {% endif %}
+</section>

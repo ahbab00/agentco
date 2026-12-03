@@ -1,0 +1,91 @@
+{# The whole draft area. htmx swaps this element; it polls itself only while a job or a send is in flight. #}
+{% from "_outcome.html" import outcome %}
+{% from "_attachments.html" import attach_box with context %}
+<section id="draft-panel" class="card"
+  {% if p.poll %}hx-get="{{ p.poll_url }}" hx-trigger="every 1s" hx-swap="outerHTML" data-poll="{{ p.poll_kind }}" data-max="{{ p.poll_max }}"{% endif %}>
+  <h2>Draft</h2>
+  {% if panel_notice %}<p class="flash">{{ panel_notice }}</p>{% endif %}
+  {% if p.error %}<p class="error">{{ p.error }}</p>{% endif %}
+
+  {% if p.state == 'job_running' %}
+    <p class="progress"><span class="spinner" aria-hidden="true"></span> {% if p.job_kind == 'regenerate' %}Regenerating the draft{% else %}Drafting a reply{% endif %}&hellip; this takes a few seconds.</p>
+
+  {% elif p.state == 'sent' %}
+    {{ outcome(p.approval) }}
+    <p class="note">The draft was consumed by Gmail when it was sent. See it in the <a href="/sent">Sent</a> tab.</p>
+
+  {% elif p.state == 'draft' and p.draft %}
+    {% set d = p.draft %}
+    {% set a = p.approval %}
+    {% set locked = p.inflight %}
+    <form method="post" action="/thread/{{ t.thread_id }}/draft/save" class="editor"
+          hx-post="/thread/{{ t.thread_id }}/draft/save" hx-target="#draft-panel" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>To <input type="text" name="to" value="{{ d.to }}" {% if locked %}readonly{% endif %}></label>
+      <label>Cc <input type="text" name="cc" value="{{ d.cc }}" {% if locked %}readonly{% endif %}></label>
+      <label>Bcc <input type="text" name="bcc" value="{{ d.bcc }}" {% if locked %}readonly{% endif %}></label>
+      <label>Subject <input type="text" name="subject" value="{{ d.subject }}" {% if locked %}readonly{% endif %}></label>
+      <label>Body <textarea name="body" rows="12" {% if locked %}readonly{% endif %}>{{ d.body }}</textarea></label>
+      {% if not locked %}<button class="btn">Save to Gmail draft</button>{% endif %}
+      {% if not d.thread_matches %}<p class="error">This draft is not in this thread; approval is disabled.</p>{% endif %}
+    </form>
+    {{ attach_box(t.thread_id, d, locked, "/thread/" ~ t.thread_id) }}
+
+    {% if not locked %}
+    <form method="post" action="/thread/{{ t.thread_id }}/regenerate" class="rc-regen"
+          hx-post="/thread/{{ t.thread_id }}/regenerate" hx-target="#draft-panel" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="text" name="instruction" maxlength="500" autocomplete="off"
+             placeholder="Regenerate with an instruction (optional): shorter, more formal&hellip;" aria-label="Regenerate instruction">
+      <button class="btn">Regenerate</button>
+    </form>
+    {% endif %}
+
+    {% if a and a.status == 'pending' %}
+      <div class="countdown {{ 'countdown-live' if p.sending_on }}">
+        <strong>{% if p.sending_on %}Sending in {{ a.remaining }}s{% else %}Dry run in {{ a.remaining }}s{% endif %}</strong>
+        <span class="dim">to {{ a.meta.to }}</span>
+        <form method="post" action="/send/{{ a.id }}/undo" hx-post="/send/{{ a.id }}/undo"
+              hx-target="#draft-panel" hx-swap="outerHTML" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn danger">Undo</button>
+        </form>
+      </div>
+    {% elif a and a.status == 'sending' %}
+      <p class="progress"><span class="spinner" aria-hidden="true"></span> Sending&hellip;</p>
+    {% else %}
+      {% if a %}{{ outcome(a, p.sending_on, t.thread_id) }}{% endif %}
+      {% if d.thread_matches %}
+      <div class="approve-row">
+        <a class="btn primary" href="/thread/{{ t.thread_id }}/review">Review &amp; approve&hellip;</a>
+        <form method="post" action="/thread/{{ t.thread_id }}/reject" hx-post="/thread/{{ t.thread_id }}/reject"
+              hx-target="#draft-panel" hx-swap="outerHTML" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn quiet">Reject</button>
+        </form>
+      </div>
+      {% if p.sending_on %}
+        <p class="note"><strong>Sending is ON.</strong> After you approve, the draft is emailed when the {{ p.send_delay }}-second countdown ends, unless you press Undo.</p>
+      {% else %}
+        <p class="note">Sending is OFF (dry run): approving starts the {{ p.send_delay }}-second countdown but only records a dry run. Nothing leaves your mailbox.</p>
+      {% endif %}
+      {% endif %}
+    {% endif %}
+
+  {% else %}
+    <p class="note">No draft for this thread yet.</p>
+    <form method="post" action="/thread/{{ t.thread_id }}/draft" hx-post="/thread/{{ t.thread_id }}/draft"
+          hx-target="#draft-panel" hx-swap="outerHTML" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Draft a reply</button>
+    </form>
+  {% endif %}
+
+  {% if p.history %}
+  <details class="history">
+    <summary>Send history ({{ p.history|length }})</summary>
+    <ul class="plain">
+    {% for h in p.history %}
+      <li><span class="status st-{{ h.status }}">{{ h.status }}</span> {{ h.created_at[:19] }}{% if h.error %} &mdash; {{ h.error }}{% endif %}{% if h.sent_message_id %} <span class="dim">(message {{ h.sent_message_id }})</span>{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endif %}
+</section>

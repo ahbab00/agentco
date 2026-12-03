@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "_task_actions.html" import actions %}
+{% block title %}Thread &middot; agentco{% endblock %}
+{% block content %}
+{% set here = '/thread/' ~ t.thread_id %}
+<p><a href="/">&larr; Needs you</a></p>
+<h1>{{ t.subject }}</h1>
+
+{% if t.triage %}
+<section class="card">
+  <h2>Triage</h2>
+  <dl>
+    <dt>Category</dt><dd><span class="chip cat-{{ t.category }}">{{ t.category }}</span>
+      {% if t.category != t.triage.category %}<span class="dim">(agent said {{ t.triage.category }})</span>{% endif %}</dd>
+    <dt>Action</dt><dd>{{ t.triage.action_label }}</dd>
+    <dt>Urgency</dt><dd>{{ t.triage.urgency }}</dd>
+    <dt>Relevance</dt><dd>{{ t.triage.relevance }}</dd>
+    {% if t.triage.deadline_text %}<dt>Deadline</dt><dd>{{ t.triage.deadline_text }} <em class="rel-t">{{ t.triage.deadline_rel }}</em></dd>{% endif %}
+    <dt>Summary</dt><dd>{{ t.triage.summary }}</dd>
+    <dt>Reason</dt><dd>{{ t.triage.reason }}</dd>
+    {% if t.triage.sender %}<dt>From</dt><dd>{{ t.triage.sender }}</dd>{% endif %}
+    {% if t.task %}<dt>Task</dt><dd>#{{ t.task.id }} &middot; {{ t.task.status }}{% if t.task.closed_reason %} ({{ t.task.closed_reason|replace('_', ' ') }}){% endif %} &middot; {{ t.task.title }}</dd>{% endif %}
+  </dl>
+
+  {% if t.task and t.task.status != 'done' %}
+    <div class="tools">{{ actions(t.task.id, csrf, here, true) }}</div>
+  {% elif t.task %}
+    <form method="post" action="/task/{{ t.task.id }}/reopen" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+      <button class="btn">Reopen</button>
+    </form>
+  {% endif %}
+
+  <form method="post" action="/thread/{{ t.thread_id }}/correct" class="tools correct">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ here }}">
+    <label>Wrong category?
+      <select name="category">
+        {% for c in t.categories %}<option value="{{ c }}" {% if c == t.category %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="btn">Save correction</button>
+    <span class="note">Adds this email to your private eval file with your label.</span>
+  </form>
+</section>
+{% else %}
+<p class="note">This thread has not been triaged.</p>
+{% endif %}
+
+{% include "_draft_panel.html" %}
+
+{% if t.versions %}
+<section class="card" id="versions">
+  <h2>Draft versions</h2>
+  <p class="note">Every change to the draft is kept here. Restore puts an earlier version back into the Gmail draft (threading is preserved).</p>
+  <ul class="versions">
+  {% for v in t.versions %}
+    <li class="{{ 'current' if loop.first }}">
+      <div class="v-head"><strong>v{{ v.number }}</strong> {{ v.label }}{% if v.instruction %}: <em>{{ v.instruction }}</em>{% endif %}
+        <span class="dim">{{ v.created_at[:16]|replace('T', ' ') }} UTC</span>
+        {% if loop.first %}<span class="chip">current</span>
+        {% elif not p.inflight %}
+        <form method="post" action="/thread/{{ t.thread_id }}/versions/{{ v.id }}/restore" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Restore</button>
+        </form>{% endif %}
+      </div>
+      <pre class="v-body">{{ v.body[:400] }}{% if v.body|length > 400 %}&hellip;{% endif %}</pre>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section>
+  <h2>Messages</h2>
+  {% if t.gmail_error %}
+    <p class="error">Could not load this thread from Gmail: {{ t.gmail_error }}</p>
+  {% endif %}
+  {% for m in t.messages %}
+  <article class="message">
+    <div class="meta">
+      <div><strong>From:</strong> {{ m.from }}</div>
+      <div><strong>To:</strong> {{ m.to }}</div>
+      <div><strong>Date:</strong> {{ m.date }}</div>
+    </div>
+    <div class="quoted-email">
+      <div class="quoted-label">Quoted email &mdash; untrusted, shown as plain text (never rendered as HTML)</div>
+      <pre>{{ m.body }}</pre>
+    </div>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}

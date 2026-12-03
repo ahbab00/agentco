@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Merge duplicates &middot; Jobs &middot; agentco{% endblock %}
+{% block content %}
+<p><a href="/jobs">&larr; Jobs</a></p>
+<h1>Merge existing duplicates</h1>
+<p class="note">These listings look like the same job (same company, title and place) imported more than once before automatic merging existed. Merging keeps the oldest listing, moves every alert, invite and link to it, and hides the extra copies (their history is kept). A group is merged only if every copy still has the default status and you never changed it; anything else is left for you to decide.</p>
+
+<h2>Will be merged <span class="note">({{ safe|length }})</span></h2>
+{% for g in safe %}
+<section class="card dup-group">
+  <ul class="plain">{% for r in g.rows %}<li>{% if loop.first %}<strong>keep</strong>{% else %}<span class="dim">merge in</span>{% endif %}
+    #{{ r.id }} &middot; <a href="/jobs/{{ r.id }}">{{ r.title }}</a> &middot; {{ r.company }}{% if r.location %} &middot; {{ r.location }}{% endif %} <span class="dim">({{ r.source_label }}, {{ r.status }})</span></li>{% endfor %}</ul>
+</section>
+{% else %}<p class="note">None.</p>{% endfor %}
+
+<h2>Needs your decision <span class="note">({{ decide|length }})</span></h2>
+{% for g in decide %}
+<section class="card dup-group">
+  <p class="warn-line">{{ g.reasons|join('; ') }}. Left alone: change the copies yourself if you want them combined.</p>
+  <ul class="plain">{% for r in g.rows %}<li>#{{ r.id }} &middot; <a href="/jobs/{{ r.id }}">{{ r.title }}</a> &middot; {{ r.company }}{% if r.location %} &middot; {{ r.location }}{% endif %} <span class="dim">({{ r.source_label }}, {{ r.status }})</span></li>{% endfor %}</ul>
+</section>
+{% else %}<p class="note">None.</p>{% endfor %}
+
+{% if safe %}
+<form method="post" action="/jobs/duplicates/merge">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <button class="btn primary">Merge {{ safe|length }} group(s)</button> <a class="btn" href="/jobs">Cancel</a>
+</form>
+{% endif %}
+{% endblock %}

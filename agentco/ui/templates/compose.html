@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Compose &middot; agentco{% endblock %}
+{% block content %}
+<h1>Compose an email</h1>
+<p class="note">Tell the agent what the email is about. It writes the subject and the full body in your tone; you edit, review and approve. Nothing is sent without your approval, and the agent never sees who it is addressed to.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+
+<form method="post" action="/compose" class="compose-form card"
+      hx-post="/compose" hx-target="#page" hx-select="#page" hx-swap="outerHTML" hx-push-url="false"
+      hx-disabled-elt="find button">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>To <span class="req">required</span>
+    <input type="text" name="to" value="{{ to }}" required maxlength="500" autocomplete="off"
+           placeholder="name@example.com, another@example.com">
+    <span class="note">Comma-separated, up to 5. Addresses you type here are accepted as entered; you will see them again, with a "New recipient" badge if you have never emailed them, before approving.</span>
+  </label>
+  <label>Topic <span class="req">required</span>
+    <input type="text" name="topic" value="{{ topic }}" required maxlength="120" placeholder="e.g. Follow-up on the ML internship interview">
+  </label>
+  <label>Description <span class="req">required</span>
+    <textarea name="description" rows="10" required maxlength="4000"
+              placeholder="What should the email say? The goal, the facts to include, the tone you want. Anything missing that only you know will be left as a [PLACEHOLDER] for you to fill in.">{{ description }}</textarea>
+  </label>
+  {% set lib = attach_library() %}
+  <fieldset class="attach-choose">
+    <legend>Attach from library <span class="note">(optional; only you choose files)</span></legend>
+    {% for f in lib %}<label class="check"><input type="checkbox" name="attach" value="{{ f.id }}" {% if picked and f.id|string in picked %}checked{% endif %}> {{ f.label }} <span class="dim">({{ f.filename }})</span></label>
+    {% else %}<span class="note">Your library is empty. Upload a file below.</span>{% endfor %}
+  </fieldset>
+  <div class="compose-actions">
+    <button class="btn primary">Generate email</button>
+    <span class="gen-wait"><span class="spinner" aria-hidden="true"></span> Generating&hellip; this takes about 10 seconds.</span>
+  </div>
+</form>
+
+<form method="post" action="/attachments/upload?csrf={{ csrf }}" enctype="multipart/form-data" class="card attach-upload">
+  <input type="hidden" name="next" value="/compose">
+  <strong>Add a file to your library</strong>
+  <label>File <input type="file" name="file" required accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg"></label>
+  <label>Label <input type="text" name="label" maxlength="60" placeholder="e.g. Resume"></label>
+  <button class="btn">Upload to library</button> <a class="dim" href="/attachments">Manage library</a>
+</form>
+
+{% if recent %}
+<h2>Your composed drafts</h2>
+<ul class="plain recent">
+{% for r in recent %}
+  <li><a href="/compose/{{ r.thread_id }}">{{ r.subject or r.topic }}</a> <span class="dim">to {{ r.to }} &middot; {{ r.topic }}</span></li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

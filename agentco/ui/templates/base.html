@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="same-origin">
+  <meta name="htmx-config" content='{"allowEval": false, "allowScriptTags": false, "selfRequestsOnly": true, "includeIndicatorStyles": false, "historyCacheSize": 0, "timeout": 10000}'>
+  <title>{% block title %}agentco{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body hx-headers='{"X-CSRF-Token": "{{ csrf }}"}'>
+<header>
+  <a class="brand" href="/replies"><strong>agentco</strong></a>
+  <nav class="tabs">
+    <a href="/replies" class="{{ 'on' if tab == 'replies' }}">Replies{% if reply_count %} <span class="badge" title="open threads waiting for your reply">{{ reply_count }}</span>{% endif %}</a>
+    <a href="/" class="{{ 'on' if tab == 'needs' }}">Needs you</a>
+    <a href="/drafts" class="{{ 'on' if tab == 'drafts' }}">Drafts</a>
+    <a href="/sent" class="{{ 'on' if tab == 'sent' }}">Sent</a>
+    <a href="/attachments" class="{{ 'on' if tab == 'attachments' }}">Attachments</a>
+    <a href="/jobs" class="{{ 'on' if tab == 'jobtracker' }}">Jobs</a>
+    <a href="/job-alerts" class="{{ 'on' if tab == 'jobs' }}">Job alerts</a>
+    <a href="/noise" class="{{ 'on' if tab == 'noise' }}">Noise</a>
+    <a href="/closed" class="{{ 'on' if tab == 'closed' }}">Closed</a>
+    <a href="/audit" class="{{ 'on' if tab == 'audit' }}">Audit</a>
+  </nav>
+  <span class="header-right">
+    <a class="btn" href="/compose">Compose</a>
+    {% if check is defined %}{% include "_check_mail.html" %}
+    <details class="auto">
+      <summary title="Check mail automatically while this page is open">Auto{% if auto_minutes %}: {{ auto_minutes }}m{% endif %}</summary>
+      <form method="post" action="/settings/auto-check" class="auto-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ flash_next }}">
+        <label>Check every
+          <select name="minutes">
+            {% for m in [0, 5, 10, 15, 30, 60] %}<option value="{{ m }}" {% if m == auto_minutes %}selected{% endif %}>{{ 'Off' if m == 0 else m ~ ' min' }}</option>{% endfor %}
+          </select></label>
+        <button class="btn">Save</button>
+        <span class="note">Only while a browser tab is open.</span>
+      </form>
+    </details>
+    {% endif %}
+    {% if send.locked %}
+      <span class="send-chip send-locked" title="AGENTCO_ENABLE_SEND=0 is set, so this app cannot send. Remove it and restart to change that.">Sending locked OFF by configuration</span>
+    {% elif send.enabled %}
+      <span class="send-chip send-on" id="send-chip"{% if send.remaining is not none %} data-seconds-left="{{ send.remaining }}"{% endif %} title="Approved drafts WILL be emailed when the countdown ends">Sending: ON{% if send.remaining is not none %}, {{ send.left_text }}{% elif send.until_close %} until you close the app{% else %} (set by configuration){% endif %}</span>
+      <form method="post" action="/send/disable" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn danger" title="Turn sending off now and cancel pending sends. AGENTCO_ENABLE_SEND=1 is ignored until the server restarts">Disable sending now</button>
+      </form>
+    {% else %}
+      <span class="send-chip send-off" title="Approving only records a dry run; nothing is emailed">Sending: OFF (dry run)</span>
+      <form method="post" action="/send/enable" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn" title="Opens a confirmation page. Nothing changes until you confirm there">Turn sending ON</button>
+      </form>
+    {% endif %}
+    <span class="note">local only</span>
+  </span>
+</header>
+{# #page is what htmx swaps after a task action: banner, counts and list update without a reload #}
+<main id="page">
+{% if sent_banner %}
+<div class="sent-banner" aria-live="polite">
+  <strong>Sent</strong> to {{ sent_banner.to }}{% if sent_banner.more %} <span class="dim">(and {{ sent_banner.more }} more)</span>{% endif %}
+  <span class="dim">&mdash; {{ sent_banner.subject }}</span>
+  <a href="/sent">View in Sent</a>
+</div>
+{% endif %}
+{% if flash %}
+<div class="toast toast-{{ flash.kind }}" role="status">
+  <span class="toast-msg"><strong>{{ flash.message }}</strong>{% if flash.detail %} <span class="toast-detail">&mdash; {{ flash.detail }}</span>{% endif %}</span>
+  <form method="post" action="/undo/{{ flash.token }}" hx-post="/undo/{{ flash.token }}" hx-target="#page"
+        hx-select="#page" hx-swap="outerHTML" hx-push-url="false" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ flash_next }}">
+    <button class="btn">Undo</button>
+  </form>
+</div>
+{% elif notice %}<p class="flash">{{ notice }}</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

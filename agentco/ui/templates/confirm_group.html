@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Confirm &middot; agentco{% endblock %}
+{% block content %}
+<h1>Mark {{ items|length }} item(s) done?</h1>
+<p class="note">They will leave the open list and appear under Closed, where you can reopen them.</p>
+<ul class="plain">
+{% for i in items %}<li>{{ i.subject }} <span class="dim">{{ i.sender }}</span></li>{% endfor %}
+</ul>
+{% if items %}
+<form method="post" action="/group/done" class="inline">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+  <input type="hidden" name="confirmed" value="yes">
+  {% for i in items %}<input type="hidden" name="task_id" value="{{ i.task_id }}">{% endfor %}
+  <button class="btn primary">Yes, mark all done</button>
+  <a class="btn" href="{{ next }}">Cancel</a>
+</form>
+{% else %}<p class="empty">Nothing to close.</p>{% endif %}
+{% endblock %}

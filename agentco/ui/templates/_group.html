@@ -1,0 +1,57 @@
+{# One digest group as a row of columns: urgency | count | title | action | deadline | relevance | actions. #}
+{% from "_task_actions.html" import actions %}
+{% macro dl(g) %}
+  {% if g.deadline_text %}{{ g.deadline_text }} <em class="rel-t">{{ g.deadline_rel }}</em>{% else %}<span class="dim">no deadline</span>{% endif %}
+{% endmacro %}
+
+{% macro group(g, expand, csrf, next) %}
+{# row actions come back to this page with THIS group still open #}
+{% set row_next = next ~ ('&' if '?' in next else '?') ~ 'open=' ~ g.gid %}
+<li class="grow tag-{{ g.tag|lower }}" id="g-{{ g.gid }}">
+{% if g.multi %}
+  <details {% if expand %}open{% endif %}>
+    <summary class="cols">
+      <span class="c-urg"><span class="tag">{{ g.tag }}</span></span>
+      <span class="c-count">{{ g.count }}&times;</span>
+      <span class="c-title"><strong>{{ g.sender_name }}</strong> &middot; {{ g.title }}</span>
+      <span class="c-action">{{ g.action_label }}</span>
+      <span class="c-dl"><span class="dim">earliest</span> {{ dl(g) }}</span>
+      <span class="c-rel">{% if g.top_relevance %}<span class="rel rel-{{ g.top_relevance }}">{{ g.top_relevance }}</span> {{ g.top_label }}{% endif %}</span>
+    </summary>
+    <div class="group-tools">
+      <form method="post" action="/group/confirm">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+        {% for tid in g.task_ids %}<input type="hidden" name="task_id" value="{{ tid }}">{% endfor %}
+        <button class="btn">Mark all {{ g.count }} done&hellip;</button>
+      </form>
+    </div>
+    <ul class="rows">
+    {% for i in g.rows %}
+      <li class="cols sub">
+        <span class="c-urg"><span class="rel rel-{{ i.relevance }}">{{ i.relevance }}</span></span>
+        <span class="c-count"></span>
+        <span class="c-title"><a href="/thread/{{ i.thread_id }}">{{ i.label or i.subject }}</a>
+          {% if i.draft_id %}<span class="chip">draft</span>{% endif %}</span>
+        <span class="c-action"></span>
+        <span class="c-dl">{% if i.deadline_text %}{{ i.deadline_text }} <em class="rel-t">{{ i.deadline_rel }}</em>{% endif %}</span>
+        <span class="c-rel"></span>
+        <span class="c-acts">{{ actions(i.task_id, csrf, row_next) }}</span>
+      </li>
+    {% endfor %}
+    </ul>
+  </details>
+{% else %}
+  <div class="cols">
+    <span class="c-urg"><span class="tag">{{ g.tag }}</span></span>
+    <span class="c-count"></span>
+    <span class="c-title"><a href="/thread/{{ g.thread_id }}"><strong>{{ g.title }}</strong></a>
+      <span class="dim">{{ g.sender_name }}</span>
+      {% if g.draft_id %}<span class="chip">draft</span>{% endif %}</span>
+    <span class="c-action">{{ g.action_label }}</span>
+    <span class="c-dl">{{ dl(g) }}</span>
+    <span class="c-rel">{% if g.single_relevance %}<span class="rel rel-{{ g.single_relevance }}">{{ g.single_relevance }}</span>{% endif %}</span>
+    <span class="c-acts">{{ actions(g.task_id, csrf, next) }}</span>
+  </div>
+{% endif %}
+</li>
+{% endmacro %}

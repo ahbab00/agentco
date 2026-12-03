@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Audit log &middot; agentco{% endblock %}
+{% block content %}
+<h1>Audit log</h1>
+<section class="card sending-state">
+  <h2>Sending</h2>
+  <p><strong>Right now:</strong>
+  {% if send.locked %}locked OFF by configuration (AGENTCO_ENABLE_SEND=0)
+  {% elif send.enabled and send.until_close %}ON until you close the app
+  {% elif send.enabled and send.remaining is not none %}ON, {{ send.left_text }} (turned on from the UI, {{ send.label }})
+  {% elif send.enabled %}ON by configuration (AGENTCO_ENABLE_SEND=1)
+  {% else %}OFF (dry run){% if send.env_overridden %}; AGENTCO_ENABLE_SEND=1 is ignored until restart{% endif %}{% endif %}</p>
+  <p class="note">This state is kept in memory only and is OFF at every launch. Recent changes:</p>
+  <ul class="plain">
+  {% for e in sending_events %}<li class="dim">{{ e.ts }} &middot; {{ e.tool }} &middot; {{ e.output_summary }}</li>
+  {% else %}<li class="note">No sending changes recorded yet.</li>{% endfor %}
+  </ul>
+</section>
+<p class="note">Every tool call by every agent, newest first. Append-only.</p>
+<table>
+  <thead><tr><th>Time (UTC)</th><th>Agent</th><th>Tool</th><th>OK</th><th>Result</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr class="{{ 'fail' if not r.ok else '' }}">
+      <td>{{ r.ts }}</td><td>{{ r.agent }}</td><td>{{ r.tool }}</td>
+      <td>{{ 'yes' if r.ok else 'NO' }}</td><td>{{ r.output_summary }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="5" class="empty">No actions recorded yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

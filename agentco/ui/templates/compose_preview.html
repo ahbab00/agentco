@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Composed email &middot; agentco{% endblock %}
+{% block content %}
+<p><a href="/compose">&larr; Compose</a></p>
+<h1>Composed email</h1>
+<p class="note">Topic: <strong>{{ c.topic }}</strong>. Edit anything, regenerate with guidance, then review and approve. The Gmail draft is a new message (not a reply).</p>
+
+{% include "_compose_panel.html" %}
+
+{% if versions %}
+<section class="card" id="versions">
+  <h2>Versions</h2>
+  <p class="note">Every change is kept. Restore puts an earlier version back into the Gmail draft.</p>
+  <ul class="versions">
+  {% for v in versions %}
+    <li class="{{ 'current' if loop.first }}">
+      <div class="v-head"><strong>v{{ v.number }}</strong> {{ v.label }}{% if v.instruction %}: <em>{{ v.instruction }}</em>{% endif %}
+        <span class="dim">{{ v.created_at[:16]|replace('T', ' ') }} UTC</span>
+        {% if loop.first %}<span class="chip">current</span>
+        {% elif not c.inflight %}
+        <form method="post" action="/thread/{{ tid }}/versions/{{ v.id }}/restore" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/compose/{{ tid }}">
+          <button class="btn">Restore</button>
+        </form>{% endif %}
+      </div>
+      <div class="dim">Subject: {{ v.subject }}</div>
+      <pre class="v-body">{{ v.body[:400] }}{% if v.body|length > 400 %}&hellip;{% endif %}</pre>
+    </li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

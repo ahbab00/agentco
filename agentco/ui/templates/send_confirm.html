@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Turn sending ON &middot; agentco{% endblock %}
+{% block content %}
+<h1>Turn sending ON?</h1>
+{% if locked %}
+  <p class="error"><strong>Sending is locked OFF by configuration</strong> (AGENTCO_ENABLE_SEND=0). The app cannot send until that is removed and the app is restarted.</p>
+{% else %}
+<p class="banner banner-live"><strong>Approved emails will really be sent.</strong> While sending is ON, every draft you approve is emailed for real when its {{ delay }}-second countdown ends, unless you press Undo. Nothing changes until you confirm below.</p>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<form method="post" action="/send/enable" class="card send-confirm">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="nonce" value="{{ nonce }}">
+  <fieldset>
+    <legend>How long?</legend>
+    {% for key, label in durations %}
+    <label class="check"><input type="radio" name="duration" value="{{ key }}" {% if key == default %}checked{% endif %}> {{ label }}</label>
+    {% endfor %}
+  </fieldset>
+  <p class="note">When the time is up, sending switches itself OFF and any send still counting down is cancelled, never executed. The setting is kept in memory only: closing the app always leaves sending OFF. Every safeguard stays: content hash check, the undo countdown, recipient rules, attachment checks, rate limits, one pending send.</p>
+  <label class="check"><input type="checkbox" name="confirm" value="yes" required> I understand that approved emails will really be sent.</label>
+  <div class="compose-actions">
+    <button class="btn danger">Turn sending ON</button>
+    <a class="btn" href="/replies">Cancel</a>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

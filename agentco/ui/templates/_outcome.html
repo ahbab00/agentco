@@ -1,0 +1,24 @@
+{# One block describing the latest send outcome. Rendered from the database, so it is right after a reload. #}
+{% macro outcome(a, sending_on=false, tid=none) %}
+  {% if a.status == 'sent' %}
+  <p class="state state-sent"><strong>Sent</strong> to {{ a.meta.to }}{% if a.meta.cc %}, cc {{ a.meta.cc }}{% endif %}
+    <span class="dim">&middot; {{ a.when }}{% if a.sent_message_id %} &middot; Gmail message {{ a.sent_message_id }}{% endif %}{% if a.meta.sent_check %} &middot; {{ a.meta.sent_check }}{% endif %}</span>
+    <a href="/sent">View in Sent</a></p>
+  {% elif a.status == 'dryrun' %}
+  <p class="state state-dryrun"><strong>Dry run, nothing was sent.</strong> <span class="dim">It would have gone to {{ a.meta.to }}.</span></p>
+  {% if sending_on and tid %}
+  <p class="state state-dryrun-again"><strong>Dry run: sending was OFF when you approved. Approve again to send for real.</strong>
+    <a class="btn primary" href="/thread/{{ tid }}/review" title="Opens the review screen again: new content hash check and a new countdown">Approve again</a></p>
+  {% endif %}
+  {% elif a.status == 'failed' %}
+  <p class="state state-failed"><strong>Failed:</strong> outcome unknown, check your Sent folder. <span class="dim">{{ a.error }}</span></p>
+  {% elif a.status == 'blocked' %}
+  <p class="state state-blocked"><strong>Blocked:</strong> {{ a.error }}</p>
+  {% elif a.status == 'cancelled' %}
+  <p class="state state-cancelled">Send cancelled{% if a.error %} ({{ a.error }}){% endif %}.</p>
+  {% elif a.status == 'rejected' %}
+  <p class="state state-rejected">You rejected this draft.</p>
+  {% else %}
+  <p class="state">{{ a.status }}{% if a.error %}: {{ a.error }}{% endif %}</p>
+  {% endif %}
+{% endmacro %}

@@ -1,0 +1,16 @@
+{# Header "Check mail" control. While a check runs it polls itself every second (htmx); a finished
+   manual check tells htmx to reload the page once. With auto-check on and idle, it re-posts every N minutes. #}
+<span id="check-mail" class="check"
+  {% if check.status == 'running' %}hx-get="/check-mail/status" hx-trigger="every 1s" hx-swap="outerHTML"
+  {% elif auto_minutes %}hx-post="/check-mail?auto=1" hx-trigger="every {{ auto_minutes * 60 }}s" hx-swap="outerHTML"{% endif %}>
+  {% if check.status == 'running' %}
+    <span class="spinner" aria-hidden="true"></span> <span class="check-note" aria-live="polite">Checking mail&hellip;{% if check.progress %} {{ check.progress }}{% endif %}</span>
+  {% else %}
+    <form method="post" action="/check-mail" hx-post="/check-mail" hx-target="#check-mail" hx-swap="outerHTML" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+      <button class="btn primary">Check mail</button>
+    </form>
+    {% if check.error %}<span class="check-note check-err" title="{{ check.error }}" role="alert">Check failed: {{ check.error }}</span>
+    {% elif check.result %}<span class="check-note">Checked {{ check.finished }}: {{ check.result.new }} new, {{ check.result.drafts }} drafted{% if check.result.jobs_new %}, {{ check.result.jobs_new }} job(s) found{% endif %}{% if check.result.jobs_merged %}, {{ check.result.jobs_merged }} duplicate(s) merged{% endif %}{% if check.result.new and not check.manual %} &middot; <a href="/replies">reload</a>{% endif %}</span>{% endif %}
+  {% endif %}
+</span>

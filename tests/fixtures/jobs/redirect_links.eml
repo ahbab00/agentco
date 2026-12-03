@@ -1,0 +1,7 @@
+From: LinkedIn Job Alerts <fixture-sender@linkedin.com>
+To: fixture-owner@example.com
+Subject: New jobs for you
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>.x{color:red}</style><script>var tracking=1;</script></head><body><div>Jobs</div><table width="100%"><tr><td><a href="https://click.tracker.example/r/abc" style="color:#0a66c2">Wrapped Link Engineer</a><div>Wrap Co</div><div>Pune</div><a href="https://click.tracker.example/r/abc">View job</a></td></tr></table><div><a href="https://internshala.com/unsubscribe">Unsubscribe</a></div></body></html>

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "_group.html" import group %}
+{% block title %}Needs you &middot; agentco{% endblock %}
+{% block content %}
+{% set qs = [('hide_overdue=1' if hide_overdue else ''), ('expand=1' if expand else '')]|select|join('&') %}
+{% set here = '/' ~ ('?' ~ qs if qs else '') %}
+<h1 id="open-count">{{ d.n_active }} open item(s) in {{ d.n_active_groups }} group(s)</h1>
+<p class="controls">
+  {% if expand %}<a href="/{% if hide_overdue %}?hide_overdue=1{% endif %}">Collapse all</a>
+  {% else %}<a href="/?expand=1{% if hide_overdue %}&amp;hide_overdue=1{% endif %}">Expand all</a>{% endif %}
+  &middot;
+  {% if hide_overdue %}<a href="/{% if expand %}?expand=1{% endif %}">Show overdue</a>
+  {% else %}<a href="/?hide_overdue=1{% if expand %}&amp;expand=1{% endif %}">Hide overdue</a>{% endif %}
+</p>
+
+<div class="cols head"><span>Urgency</span><span>#</span><span>What</span><span>Action</span><span>Deadline</span><span>Relevance</span><span></span></div>
+<ul class="groups">
+{# the row(s) that just left the list: coloured, then collapsed away by CSS (no script) #}
+{% if flash and flash.ghosts %}{% for g in flash.ghosts %}
+  <li class="ghost ghost-{{ flash.kind }}" aria-hidden="true">{{ flash.message }} &mdash; {{ g }}</li>
+{% endfor %}{% endif %}
+{% for g in d.active %}{{ group(g, expand or g.gid in open_gids, csrf, here) }}
+{% else %}<li class="empty">Nothing open. Run <code>agentco triage</code> to fetch and classify mail.</li>
+{% endfor %}
+</ul>
+
+{% if d.n_overdue %}
+  {% if hide_overdue %}
+    <p class="note">{{ d.n_overdue }} overdue item(s) hidden.</p>
+  {% else %}
+    <h2 class="overdue-h">Overdue &mdash; deadline passed ({{ d.n_overdue }} item(s) in {{ d.n_overdue_groups }} group(s))</h2>
+    <ul class="groups overdue">
+    {% for g in d.overdue %}{{ group(g, expand or g.gid in open_gids, csrf, here) }}{% endfor %}
+    </ul>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}Review &amp; approve &middot; agentco{% endblock %}
+{% block content %}
+<p><a href="{{ back }}">&larr; Back</a></p>
+<h1>Review before approving</h1>
+{% if review_notice %}<p class="flash">{{ review_notice }}</p>{% endif %}
+
+{% if sending_on %}
+  <p class="banner banner-live"><strong>Sending is ON.</strong> After the {{ delay }}-second countdown this exact draft will be emailed. You can Undo until then.</p>
+{% else %}
+  <p class="banner banner-dry"><strong>Sending is OFF (dry run).</strong> Approving starts the {{ delay }}-second countdown but nothing is emailed.</p>
+{% endif %}
+
+{% if wrong_thread %}
+  <p class="error">This draft is not in this thread, so it cannot be approved.</p>
+{% elif inflight %}
+  <p class="error">Another send is already pending. Only one at a time.</p>
+{% endif %}
+
+<section class="card">
+  <h2>Exactly what will be sent</h2>
+  <dl>
+    <dt>To</dt><dd>{{ snap.to or '(none)' }}</dd>
+    <dt>Cc</dt><dd>{{ snap.cc or '(none)' }}</dd>
+    <dt>Bcc</dt><dd>{{ snap.bcc or '(none)' }}</dd>
+    <dt>Final recipients</dt><dd><strong>{{ r.review.count }}</strong> of max {{ r.max }}:
+      {% for a in r.review.recipients %}<code>{{ a }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+    <dt>Subject</dt><dd>{{ snap.subject }}</dd>
+    <dt>Content hash</dt><dd><code class="hash">{{ snap.content_hash }}</code>
+      <span class="note">SHA-256 of thread, to, cc, bcc, subject, body and attachment names + hashes. The send is refused if the draft's hash differs at send time.</span></dd>
+  </dl>
+  <div class="quoted-email">
+    <div class="quoted-label">Draft body (plain text)</div>
+    <pre>{{ snap.body }}</pre>
+  </div>
+</section>
+
+<section class="card attach-review">
+  <h2>Attachments</h2>
+  {% if r.attachments %}
+  <table class="recip">
+    <thead><tr><th>File</th><th>Size</th><th>Type</th><th>SHA-256</th></tr></thead>
+    {% for a in r.attachments %}
+    <tr><td><span aria-hidden="true">&#128206;</span> <strong>{{ a.filename }}</strong>
+          {% if not a.in_library %}<span class="rb rb-new" title="This file is attached to the Gmail draft but is not in your library (for example, added in Gmail). Informational.">Not from library</span>{% endif %}</td>
+        <td class="nowrap">{{ a.size_text }}</td><td class="dim">{{ a.mime }}</td>
+        <td><code title="{{ a.sha256 }}">{{ a.sha256[:16] }}</code></td></tr>
+    {% endfor %}
+  </table>
+  <p class="note">The names and SHA-256 hashes of these files are part of the content hash you are approving. If any file changes before sending, the send is blocked.</p>
+  {% else %}<p class="note">No attachments.</p>{% endif %}
+  {% for p in r.attach_problems %}<p class="error">{{ p }}. Remove it from the draft before approving.</p>{% endfor %}
+</section>
+
+<section class="card recip-box">
+  <h2>Recipients</h2>
+  <table class="recip">
+  {% for row in r.review.rows %}
+    <tr>
+      <td class="dim">{{ row.field|capitalize }}</td>
+      <td><code>{{ row.address }}</code></td>
+      <td>
+        {% if row.trust == 'entered' %}<span class="rb rb-ok">Entered in the app</span>
+        {% elif row.trust == 'you' %}<span class="rb rb-ok">You</span>
+        {% elif row.trust == 'participant' %}<span class="rb rb-ok">{{ 'Confirmed contact' if r.is_compose else 'Thread participant' }}</span>
+        {% else %}<span class="rb rb-warn">{{ 'Not entered in the app' if r.review.entered_known else 'Not ' ~ ('a confirmed contact' if r.is_compose else 'a thread participant') }}</span>{% endif %}
+        {% if row.new_recipient %}<span class="rb rb-new" title="You have never sent an email to this address from this app. Informational only: nothing to type.">New recipient</span>{% endif %}
+        {% if row.noreply %}<span class="rb rb-warn">No-reply address</span>{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td class="empty" colspan="3">This draft has no recipients.</td></tr>
+  {% endfor %}
+  </table>
+  {% if not r.need %}<p class="note">All recipients are accounted for. Nothing to type.</p>{% endif %}
+</section>
+
+{% if r.placeholders %}
+  <p class="error needs-input-warn"><strong>Needs your input.</strong> The draft still contains
+    {% for p in r.placeholders %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+    Replace each with your own text, save the draft, then review again. It cannot be approved until they are gone.</p>
+{% endif %}
+
+{% if r.review.too_many %}
+  <p class="error">{{ r.review.count }} recipients is over the limit of {{ r.max }}. Edit the draft and review again.</p>
+{% endif %}
+
+<form method="post" action="/thread/{{ tid }}/approve">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="shown_hash" value="{{ snap.content_hash }}">
+  <input type="hidden" name="next" value="{{ back }}">
+
+  {% if r.need %}
+  <section class="card warn">
+    <h2>Confirm these recipients</h2>
+    {% if r.review.entered_known %}
+    <p class="note">This draft's recipients were entered in the app, but the Gmail draft now also has the addresses below, which were <strong>not entered in the app</strong> (added or changed outside it, for example in Gmail). Type each one exactly as shown to confirm it.</p>
+    {% else %}
+    <p class="note">These addresses need your explicit confirmation. Type each one exactly as shown.</p>
+    {% endif %}
+    {% for addr, why in r.need.items() %}
+      <label class="confirm">
+        <span><code>{{ addr }}</code> <span class="dim">&mdash; {{ why }}</span></span>
+        <input type="text" name="typed" autocomplete="off" spellcheck="false" placeholder="type {{ addr }}">
+      </label>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  {% if not wrong_thread and not inflight and not r.review.too_many and not r.placeholders %}
+    <button class="btn primary">{% if sending_on %}Approve &amp; send in {{ delay }}s{% else %}Approve (dry run){% endif %}</button>
+  {% endif %}
+  <a class="btn" href="{{ back }}">Cancel</a>
+</form>
+{% endblock %}

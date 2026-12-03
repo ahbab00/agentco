@@ -1,0 +1,7 @@
+id,from,subject,body,label,action_type,last_from_me,predicted_label,predicted_action_type,bulk_signals,tag
+1,Dana Lee <dana@clientco.com>,Can you send the revised quote?,"Hi, following our call, could you send over the revised quote by Thursday? We need to get sign-off internally.",needs_you,reply,no,,,,
+2,Acme Deals <promo@acme-shop.com>,URGENT: 70% off ends tonight!!!,Don't miss our biggest sale. Click here to shop now. Unsubscribe at any time.,newsletter_noise,none,no,,,,
+3,Stripe <receipts@stripe.com>,Your receipt from Example Inc,Payment of $29.00 received. This is your receipt. No action needed.,fyi,none,no,,,,
+4,Me <me@example.com>,Re: Contract draft,"Sent the contract draft over, let me know your thoughts when you've had a look.",waiting_on_others,none,yes,,,,
+5,Jobs Digest <alerts@jobsite.example>,12 new internships matching your profile,Here are 12 new internships we think you'll like. Apply now before they close.,job_alert,none,no,,,,
+6,Recruiter <hr@startup.example>,Complete your 10-minute video assessment,Please complete the video assessment at the link below within 48 hours to stay in the process.,needs_you,complete_task,no,,,,

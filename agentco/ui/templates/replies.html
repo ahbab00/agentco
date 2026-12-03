@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Replies &middot; agentco{% endblock %}
+{% block content %}
+<h1>{{ cards|length }} repl{{ 'y' if cards|length == 1 else 'ies' }} waiting</h1>
+<p class="note">Open threads that need a written reply. Edit the draft, regenerate it with guidance, then review and approve. Nothing is sent without your approval.</p>
+<div class="cards">
+{% for c in cards %}{% include "_reply_card.html" %}
+{% else %}
+  <p class="empty">Nothing waiting for a reply. Click <strong>Check mail</strong> to fetch and triage new messages.</p>
+{% endfor %}
+</div>
+{% endblock %}

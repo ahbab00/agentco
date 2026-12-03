@@ -1,0 +1,7 @@
+From: Opportunities <fixture-sender@unstop.news>
+To: fixture-owner@example.com
+Subject: Top opportunities for you
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><div>Opportunities for you</div><table width="100%"><tr><td><a href="https://tracker.example/click/1">AI Research Intern</a><div>Fictional Orbit Labs</div><div>Remote</div><a href="https://tracker.example/click/1b">Apply now</a></td></tr></table><table width="100%"><tr><td><a href="https://tracker.example/click/2">Data Analyst</a><div>Fictional Quill Works</div><div>Remote</div><a href="https://tracker.example/click/2b">Apply now</a></td></tr></table><table width="100%"><tr><td><a href="https://tracker.example/click/3">Backend Intern</a><div>Fictional Harbor Tech</div><div>Remote</div><a href="https://tracker.example/click/3b">Apply now</a></td></tr></table><a href="https://tracker.example/unsubscribe/9">Unsubscribe</a></body></html>

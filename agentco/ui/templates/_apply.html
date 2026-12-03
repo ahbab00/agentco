@@ -1,0 +1,37 @@
+{# The Apply control for one listing (j). Three cases:
+   * an application email + a package -> the existing "Draft application email" flow (approval + sending switch);
+   * a safe job link + a package -> a plain link (new tab) that also copies the cover note and opens the side panel;
+   * no package yet -> "Generate package & apply" (the package is written first; then this becomes Apply). #}
+{% macro apply_control(j, back) %}
+{% if j.package %}
+  {% if j.apply_email %}
+    <form method="post" action="/jobs/{{ j.id }}/apply-email" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn primary apply-btn" title="Drafts an email to {{ j.apply_email }} with the cover note and resume; you review and approve it">Apply</button>
+    </form>
+  {% elif j.link %}
+    <a class="btn primary apply-btn" href="{{ j.link.url }}" target="_blank" rel="noopener noreferrer nofollow"
+       data-apply="{{ j.id }}" title="Opens {{ j.link.host }} in a new tab and copies your cover note">Apply</a>
+    <template id="apply-tpl-{{ j.id }}">
+      <h2>Apply: {{ j.title }}</h2>
+      <p class="note">The job page opened in a new tab and your cover note was copied. Paste what you need into the form; the app does not fill or submit anything.</p>
+      {% for key, label in [('cover_note', 'Cover note'), ('why_role', 'Why this role?'), ('why_hire', 'Why should we hire you?'), ('linkedin_note', 'LinkedIn note to a recruiter')] %}
+      <div class="pkg-part"><div class="pkg-head"><strong>{{ label }}</strong>
+        <button type="button" class="btn" data-copy="apply-{{ j.id }}-{{ key }}">Copy</button></div>
+        <pre class="v-body" id="apply-{{ j.id }}-{{ key }}" {% if key == 'cover_note' %}data-cover{% endif %}>{{ j.package[key] }}</pre></div>
+      {% endfor %}
+      <p><strong>Did you submit the application?</strong></p>
+      <form method="post" action="/jobs/{{ j.id }}/applied" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ back }}">
+        <button class="btn primary">Yes, mark Applied</button>
+      </form>
+      <button type="button" class="btn" data-apply-close>Not yet</button>
+    </template>
+  {% endif %}
+{% elif j.link or j.apply_email %}
+  <form method="post" action="/jobs/{{ j.id }}/package" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn apply-btn" title="Writes the apply package first; then this becomes Apply">Generate package &amp; apply</button>
+  </form>
+{% endif %}
+{% endmacro %}

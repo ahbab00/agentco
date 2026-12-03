@@ -1,0 +1,27 @@
+{# Done / Snooze / Not relevant for one task: three SEPARATE forms. Each posts via htmx (swapping
+   #page, so scroll position is kept and counts update) and still works as a plain form without it. #}
+{% macro actions(task_id, csrf, next, custom=false) %}
+<span class="acts">
+  <form method="post" action="/task/{{ task_id }}/done" hx-post="/task/{{ task_id }}/done"
+        hx-target="#page" hx-select="#page" hx-swap="outerHTML" hx-push-url="false">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+    <button class="btn">Done</button>
+  </form>
+  <form method="post" action="/task/{{ task_id }}/snooze" hx-post="/task/{{ task_id }}/snooze"
+        hx-target="#page" hx-select="#page" hx-swap="outerHTML" hx-push-url="false">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+    <select name="preset" aria-label="Snooze for">
+      <option value="1h">1 hour</option><option value="4h">4 hours</option>
+      <option value="tomorrow" selected>Tomorrow 9:00</option><option value="3d">3 days</option>
+      <option value="1w">1 week</option>
+    </select>
+    {% if custom %}<input type="datetime-local" name="until" aria-label="or pick a time">{% endif %}
+    <button class="btn">Snooze</button>
+  </form>
+  <form method="post" action="/task/{{ task_id }}/not-relevant" hx-post="/task/{{ task_id }}/not-relevant"
+        hx-target="#page" hx-select="#page" hx-swap="outerHTML" hx-push-url="false">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="{{ next }}">
+    <button class="btn quiet">Not relevant</button>
+  </form>
+</span>
+{% endmacro %}

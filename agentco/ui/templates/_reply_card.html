@@ -1,0 +1,109 @@
+{# One reply card. htmx swaps just this element (#card-<thread id>); it polls itself only while a job or send is in flight. #}
+{% from "_outcome.html" import outcome %}
+{% from "_attachments.html" import attach_box with context %}
+{% if c is none %}
+<article class="rcard gone" id="card-{{ tid }}">This thread is no longer waiting for a reply.</article>
+{% else %}
+{% set tid = c.thread_id %}
+{% set d = c.draft %}
+{% set a = c.approval %}
+{% set locked = c.inflight %}
+<article class="rcard {{ 'needs-input' if c.needs_input }}" id="card-{{ tid }}"
+  {% if c.poll %}hx-get="{{ c.poll_url }}" hx-trigger="every 1s" hx-swap="outerHTML" data-poll="{{ c.poll_kind }}" data-max="{{ c.poll_max }}"{% endif %}>
+  <div class="rc-head">
+    <div class="rc-from">
+      <strong>{{ c.sender_name }}</strong> <span class="dim">&lt;{{ c.sender }}&gt;</span>
+      <span class="tag tag-{{ c.urgency }}">{{ c.urgency|upper }}</span>
+      {% if c.deadline_text %}<span class="dim">due {{ c.deadline_text }} <em class="rel-t">{{ c.deadline_rel }}</em></span>{% endif %}
+    </div>
+    <a class="rc-subject" href="/thread/{{ tid }}">{{ c.subject }}</a>
+    <p class="rc-summary">{{ c.summary }}</p>
+  </div>
+
+  {% if card_notice %}<p class="flash">{{ card_notice }}</p>{% endif %}
+  {% if c.error %}<p class="error">{{ c.error }}</p>{% endif %}
+  {% if c.warning %}<p class="warn-line">{{ c.warning }}</p>{% endif %}
+
+  {% if c.state == 'job_running' %}
+    <p class="progress"><span class="spinner" aria-hidden="true"></span>
+      {% if c.job_kind == 'regenerate' %}Regenerating the draft&hellip;{% else %}Drafting a reply&hellip;{% endif %} this takes a few seconds.</p>
+
+  {% elif c.state == 'sent' %}
+    {{ outcome(a) }}
+    <p class="note">This reply has been sent and moved out of Replies. Find it in the <a href="/sent">Sent</a> tab.</p>
+
+  {% elif c.state == 'draft' and d %}
+    {% if c.needs_input %}
+    <p class="needs-input-warn"><strong>Needs your input:</strong> replace
+      {% for p in c.placeholders %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+      with your own text before you can approve.</p>
+    {% endif %}
+
+    <form method="post" action="/thread/{{ tid }}/draft/save" class="editor rc-edit"
+          hx-post="/thread/{{ tid }}/draft/save" hx-target="#card-{{ tid }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+      <input type="hidden" name="base_hash" value="{{ d.base_hash }}">
+      <details class="rc-fields">
+        <summary>To: {{ d.to or '(none)' }}{% if d.cc %} &middot; Cc: {{ d.cc }}{% endif %} &middot; Subject: {{ d.subject }}</summary>
+        <label>To <input type="text" name="to" value="{{ d.to }}" {% if locked %}readonly{% endif %}></label>
+        <label>Cc <input type="text" name="cc" value="{{ d.cc }}" {% if locked %}readonly{% endif %}></label>
+        <label>Bcc <input type="text" name="bcc" value="{{ d.bcc }}" {% if locked %}readonly{% endif %}></label>
+        <label>Subject <input type="text" name="subject" value="{{ d.subject }}" {% if locked %}readonly{% endif %}></label>
+      </details>
+      <textarea name="body" rows="8" aria-label="Draft reply" {% if locked %}readonly{% endif %}>{{ d.body }}</textarea>
+      {% if not locked %}<button class="btn">Save edits</button>{% endif %}
+    </form>
+    {{ attach_box(tid, d, locked, "/replies") }}
+
+    {% if not locked %}
+    <form method="post" action="/thread/{{ tid }}/regenerate" class="rc-regen"
+          hx-post="/thread/{{ tid }}/regenerate" hx-target="#card-{{ tid }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+      <input type="text" name="instruction" maxlength="500" autocomplete="off"
+             placeholder="Instruction (optional): shorter, decline politely, ask for the role details, more formal&hellip;"
+             aria-label="Regenerate instruction">
+      <button class="btn">Regenerate</button>
+    </form>
+    {% endif %}
+
+    {% if a and a.status == 'pending' %}
+      <div class="countdown {{ 'countdown-live' if c.sending_on }}">
+        <strong>{% if c.sending_on %}Sending in {{ a.remaining }}s{% else %}Dry run in {{ a.remaining }}s{% endif %}</strong>
+        <span class="dim">to {{ a.meta.to }}</span>
+        <form method="post" action="/send/{{ a.id }}/undo" hx-post="/send/{{ a.id }}/undo"
+              hx-target="#card-{{ tid }}" hx-swap="outerHTML" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+          <button class="btn danger">Undo</button>
+        </form>
+      </div>
+    {% elif a and a.status == 'sending' %}
+      <p class="progress"><span class="spinner" aria-hidden="true"></span> Sending&hellip;</p>
+    {% else %}
+      {% if a %}{{ outcome(a, c.sending_on, tid) }}{% endif %}
+      <div class="rc-actions">
+        {% if c.needs_input %}
+          <span class="btn disabled" aria-disabled="true" title="Replace the [PLACEHOLDER] text first">Review &amp; approve</span>
+        {% else %}
+          <a class="btn primary" href="/thread/{{ tid }}/review">Review &amp; approve&hellip;</a>
+        {% endif %}
+        <a class="btn quiet" href="/thread/{{ tid }}#versions">History ({{ c.versions_count }})</a>
+      </div>
+    {% endif %}
+
+  {% else %}
+    <form method="post" action="/thread/{{ tid }}/draft" hx-post="/thread/{{ tid }}/draft"
+          hx-target="#card-{{ tid }}" hx-swap="outerHTML" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+      <button class="btn primary">Draft a reply</button>
+    </form>
+  {% endif %}
+
+  {% if not locked and c.state not in ('job_running', 'sent') %}
+  <form method="post" action="/task/{{ c.task_id }}/not-needed" hx-post="/task/{{ c.task_id }}/not-needed"
+        hx-target="#page" hx-select="#page" hx-swap="outerHTML" hx-push-url="false" class="rc-notneeded">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/replies">
+    <button class="btn quiet" title="No reply will be written; closes this task (the Gmail draft is left alone)">Not needed</button>
+  </form>
+  {% endif %}
+</article>
+{% endif %}

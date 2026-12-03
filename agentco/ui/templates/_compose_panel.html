@@ -1,0 +1,83 @@
+{# Editable preview of a composed email. htmx swaps just this element (#card-<thread id>). #}
+{% from "_outcome.html" import outcome %}
+{% from "_attachments.html" import attach_box with context %}
+{% set tid = c.thread_id %}
+{% set d = c.draft %}
+{% set a = c.approval %}
+{% set locked = c.inflight %}
+<article class="rcard compose-card {{ 'needs-input' if c.needs_input }}" id="card-{{ tid }}"
+  {% if c.poll %}hx-get="{{ c.poll_url }}" hx-trigger="every 1s" hx-swap="outerHTML" data-poll="{{ c.poll_kind }}" data-max="{{ c.poll_max }}"{% endif %}>
+  {% if card_notice %}<p class="flash">{{ card_notice }}</p>{% endif %}
+  {% if c.error %}<p class="error">{{ c.error }}</p>{% endif %}
+  {% if c.warning %}<p class="warn-line">{{ c.warning }}</p>{% endif %}
+
+  {% if c.state == 'job_running' %}
+    <p class="progress"><span class="spinner" aria-hidden="true"></span> Regenerating the email&hellip; this takes a few seconds.</p>
+
+  {% elif c.state == 'sent' %}
+    {{ outcome(a) }}
+    <p class="note">This email has been sent. Find it in the <a href="/sent">Sent</a> tab.</p>
+
+  {% elif c.state == 'draft' and d %}
+    {% if c.needs_input %}
+    <p class="needs-input-warn"><strong>Needs your input:</strong> replace
+      {% for p in c.placeholders %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
+      with your own text before you can approve.</p>
+    {% endif %}
+
+    <form method="post" action="/thread/{{ tid }}/draft/save" class="editor"
+          hx-post="/thread/{{ tid }}/draft/save" hx-target="#card-{{ tid }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/compose/{{ tid }}">
+      <input type="hidden" name="base_hash" value="{{ d.base_hash }}">
+      <label>To <input type="text" name="to" value="{{ d.to }}" {% if locked %}readonly{% endif %}></label>
+      <label>Cc <input type="text" name="cc" value="{{ d.cc }}" {% if locked %}readonly{% endif %}></label>
+      <label>Bcc <input type="text" name="bcc" value="{{ d.bcc }}" {% if locked %}readonly{% endif %}></label>
+      <label>Subject <input type="text" name="subject" value="{{ d.subject }}" {% if locked %}readonly{% endif %}></label>
+      <label>Body <textarea name="body" rows="14" {% if locked %}readonly{% endif %}>{{ d.body }}</textarea></label>
+      {% if not locked %}<button class="btn">Save edits</button>{% endif %}
+    </form>
+    {{ attach_box(tid, d, locked, "/compose/" ~ tid) }}
+
+    {% if not locked %}
+    <form method="post" action="/thread/{{ tid }}/regenerate" class="rc-regen"
+          hx-post="/thread/{{ tid }}/regenerate" hx-target="#card-{{ tid }}" hx-swap="outerHTML">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/compose/{{ tid }}">
+      <input type="text" name="instruction" maxlength="500" autocomplete="off"
+             placeholder="Regenerate with an instruction: shorter, more formal, mention my RAG project&hellip;"
+             aria-label="Regenerate instruction">
+      <button class="btn">Regenerate</button>
+    </form>
+    {% endif %}
+
+    {% if a and a.status == 'pending' %}
+      <div class="countdown {{ 'countdown-live' if c.sending_on }}">
+        <strong>{% if c.sending_on %}Sending in {{ a.remaining }}s{% else %}Dry run in {{ a.remaining }}s{% endif %}</strong>
+        <span class="dim">to {{ a.meta.to }}</span>
+        <form method="post" action="/send/{{ a.id }}/undo" hx-post="/send/{{ a.id }}/undo"
+              hx-target="#card-{{ tid }}" hx-swap="outerHTML" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/compose/{{ tid }}">
+          <button class="btn danger">Undo</button>
+        </form>
+      </div>
+    {% elif a and a.status == 'sending' %}
+      <p class="progress"><span class="spinner" aria-hidden="true"></span> Sending&hellip;</p>
+    {% else %}
+      {% if a %}{{ outcome(a, c.sending_on, tid) }}{% endif %}
+      {% if not (a and a.status == 'sent') %}
+      <div class="rc-actions">
+        {% if c.needs_input %}
+          <span class="btn disabled" aria-disabled="true" title="Replace the [PLACEHOLDER] text first">Review &amp; approve</span>
+        {% else %}
+          <a class="btn primary" href="/thread/{{ tid }}/review">Review &amp; approve&hellip;</a>
+        {% endif %}
+        <form method="post" action="/compose/{{ tid }}/discard" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button class="btn danger" title="Delete this draft from your Gmail drafts">Discard</button>
+        </form>
+      </div>
+      {% endif %}
+    {% endif %}
+  {% else %}
+    <p class="note">This draft is not available.</p>
+  {% endif %}
+</article>

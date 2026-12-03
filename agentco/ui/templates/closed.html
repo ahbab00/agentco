@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Closed &middot; agentco{% endblock %}
+{% block content %}
+<h1>Snoozed <span class="note">({{ snoozed|length }})</span></h1>
+<table class="threads">
+  <thead><tr><th>Status</th><th>Sender</th><th>Subject</th><th>Summary</th><th></th></tr></thead>
+  <tbody>
+  {% for r in snoozed %}
+    <tr>
+      <td><span class="status st-snoozed">{{ r.status_label }}</span></td>
+      <td class="t-sender">{{ r.sender }}</td>
+      <td class="t-subject"><a href="/thread/{{ r.thread_id }}">{{ r.subject }}</a></td>
+      <td class="t-summary">{{ r.summary }}</td>
+      <td><form method="post" action="/task/{{ r.task_id }}/reopen"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="next" value="/closed"><button class="btn">Reopen / Unsnooze</button></form></td>
+    </tr>
+  {% else %}<tr><td colspan="5" class="empty">Nothing snoozed.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h1>Closed <span class="note">({{ closed|length }})</span></h1>
+<table class="threads">
+  <thead><tr><th>Status</th><th>Sender</th><th>Subject</th><th>Summary</th><th>When</th><th></th></tr></thead>
+  <tbody>
+  {% for r in closed %}
+    <tr>
+      <td><span class="status st-{{ r.status_kind }}">{{ r.status_label }}</span></td>
+      <td class="t-sender">{{ r.sender }}</td>
+      <td class="t-subject"><a href="/thread/{{ r.thread_id }}">{{ r.subject }}</a></td>
+      <td class="t-summary">{{ r.summary }}</td>
+      <td class="dim">{{ r.closed_when }}</td>
+      <td><form method="post" action="/task/{{ r.task_id }}/reopen"><input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="next" value="/closed"><button class="btn">Reopen</button></form></td>
+    </tr>
+  {% else %}<tr><td colspan="6" class="empty">Nothing closed yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

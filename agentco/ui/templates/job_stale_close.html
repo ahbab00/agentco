@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Close stale listings &middot; Jobs &middot; agentco{% endblock %}
+{% block content %}
+<p><a href="/jobs">&larr; Jobs</a></p>
+<h1>Mark stale listings Closed</h1>
+<p class="note">These listings came in an alert more than {{ stale_days }} days ago and are still at status New, so they may already be closed. Nothing changes until you confirm. Listings you moved to any other status are not included.</p>
+{% if rows %}
+<ul class="plain">
+{% for r in rows %}<li><a href="/jobs/{{ r.id }}">{{ r.title }}</a> &middot; {{ r.company or '(company unknown)' }} <span class="dim">({{ r.age_text }}{% if r.fit_label %}, {{ r.fit_label }}{% endif %})</span></li>{% endfor %}
+</ul>
+<form method="post" action="/jobs/stale-close">
+  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="confirm" value="yes">
+  {% for r in rows %}<input type="hidden" name="ids" value="{{ r.id }}">{% endfor %}
+  <button class="btn danger">Mark these {{ rows|length }} listing(s) Closed</button> <a class="btn" href="/jobs">Cancel</a>
+</form>
+{% else %}<p class="note">No stale listings at status New.</p>{% endif %}
+{% endblock %}

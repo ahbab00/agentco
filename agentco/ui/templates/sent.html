@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Sent &middot; agentco{% endblock %}
+{% block content %}
+<h1>Sent <span class="note">({{ rows|length }})</span></h1>
+<p class="note">Every email sent by this app, with the exact subject, recipients and body that you approved (saved when you approved, so it is still here after Gmail removed the draft). A <em>Failed</em> row means the outcome is unknown: check your Gmail Sent folder.</p>
+<table class="threads sent-table">
+  <thead><tr><th>When</th><th>Type</th><th>To</th><th>Subject</th><th>Outcome</th><th>Gmail message id</th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td class="nowrap">{{ r.when }}</td>
+      <td><span class="chip kind-{{ r.kind }}">{{ r.kind_label }}</span></td>
+      <td class="t-sender">{{ r.to }}{% if r.cc %}<div class="dim">cc {{ r.cc }}</div>{% endif %}{% if r.bcc %}<div class="dim">bcc {{ r.bcc }}</div>{% endif %}</td>
+      <td class="t-subject">{{ r.subject }}{% if r.attachments %} <span class="dim" title="{{ r.attachments|length }} attachment(s)">&#128206;{{ r.attachments|length }}</span>{% endif %}</td>
+      <td>{% if r.status == 'sent' %}<span class="status st-sent">Sent</span>{% if r.sent_check %}<div class="dim">{{ r.sent_check }}</div>{% endif %}
+          {% else %}<span class="status st-failed">Failed: outcome unknown</span><div class="dim">check your Sent folder</div>{% endif %}</td>
+      <td><code>{{ r.message_id or '-' }}</code></td>
+    </tr>
+    <tr class="body-row">
+      <td></td>
+      <td colspan="5">
+        <details>
+          <summary>View the exact body that was approved</summary>
+          {% if r.attachments %}<p class="note"><strong>Attachments:</strong></p>
+          <ul class="plain">{% for a in r.attachments %}<li>{{ a.filename }} <span class="dim">{{ a.size_text }} &middot; {{ a.mime }} &middot; SHA-256 <code>{{ a.sha256 }}</code></span></li>{% endfor %}</ul>{% endif %}
+          {% if r.body is none %}<p class="note">The body was not recorded (this was sent before snapshots existed).</p>
+          {% else %}<pre class="v-body approved-body">{{ r.body }}</pre>{% endif %}
+          {% if r.error %}<p class="note">{{ r.error }}</p>{% endif %}
+        </details>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="empty">Nothing has been sent yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

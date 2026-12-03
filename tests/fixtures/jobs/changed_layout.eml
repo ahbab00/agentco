@@ -1,0 +1,7 @@
+From: Internshala <fixture-sender@internshala.com>
+To: fixture-owner@example.com
+Subject: Your weekly update
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><head><style>.x{color:red}</style><script>var tracking=1;</script></head><body><div>Weekly update</div><p>Nothing to see: the job cards moved into an image.</p><img src="https://internshala.com/static/banner.png"><a href="https://internshala.com/dashboard">Open dashboard</a><div><a href="https://internshala.com/unsubscribe">Unsubscribe</a></div></body></html>

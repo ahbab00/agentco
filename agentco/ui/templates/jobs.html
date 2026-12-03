@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% from "_apply.html" import apply_control with context %}
+{% block title %}Jobs &middot; agentco<aside id="apply-panel" class="apply-panel" hidden aria-live="polite"></aside>
+{% endblock %}
+{% block content %}
+<h1>Jobs <span class="note">({{ open_count }} open of {{ total }})</span></h1>
+<p class="note">Listings found in your job-alert emails. Nothing here applies to anything: you change a status yourself, and the app never opens, fills in or submits a listing. Links are plain links that your own browser follows when you click them.</p>
+{% if import_msg %}<p class="flash">{{ import_msg }}</p>{% endif %}
+
+<section class="card score-box">
+  {% if profile_err %}
+    <p class="warn-line">{{ profile_err }} Scoring is off until then.</p>
+  {% else %}
+    <form method="post" action="/jobs/score" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn" {% if not to_score or score.status == 'running' %}disabled{% endif %}
+        title="Scores listings not scored yet, or scored with an older profile. Each listing is scored once and cached.">Score listings{% if to_score %} ({{ to_score }}{% if stale %}: {{ to_score - stale }} new, {{ stale }} stale{% endif %}){% endif %}</button>
+    </form>
+    {% include "_score_status.html" %}
+    <span class="note">Fit is a suggestion from your {{ profile_name }}; it never changes a status.
+      {% if stale %}{{ stale }} score(s) are from an older version of your profile and will be redone.{% endif %}
+      High {{ fit_counts.high }} &middot; Medium {{ fit_counts.medium }} &middot; Low {{ fit_counts.low }} &middot; not scored {{ unscored }}</span>
+  {% endif %}
+</section>
+
+<div class="jobs-toolbar">
+  <form method="post" action="/jobs/import" class="inline">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button class="btn" title="Parse job-alert emails that were not imported yet (also happens during Check mail)">Import from job-alert emails</button>
+  </form>
+  <form method="get" action="/jobs" class="jobs-filters">
+    <label>Status
+      <select name="status">
+        <option value="open" {% if status == 'open' %}selected{% endif %}>Open</option>
+        <option value="all" {% if status == 'all' %}selected{% endif %}>All</option>
+        {% for k, label in status_labels.items() %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ label }} ({{ counts[k] }})</option>{% endfor %}
+      </select></label>
+    <label>Source
+      <select name="source"><option value="">Any</option>
+        {% for k, label in sources.items() %}<option value="{{ k }}" {% if source == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <label class="check"><input type="checkbox" name="email" value="1" {% if email %}checked{% endif %}> Has application email</label>
+    <label class="check"><input type="checkbox" name="soon" value="1" {% if soon %}checked{% endif %}> Deadline within 7 days</label>
+    <label class="check"><input type="checkbox" name="recent" value="3" {% if recent %}checked{% endif %}> Last 3 days</label>
+    <label>Fit
+      <select name="fit"><option value="">Any</option>
+        {% for k, label in fit_filters.items() %}<option value="{{ k }}" {% if fit == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <label>Sort
+      <select name="sort">
+        {% for k, label in sorts.items() %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+    <input type="search" name="q" value="{{ q }}" placeholder="Search title, company, place" maxlength="80">
+    <button class="btn">Filter</button>
+  </form>
+</div>
+
+{% if stale_new %}
+<p class="flash">{{ stale_new }} listing(s) still at New are older than {{ stale_days }} days and may already be closed.
+  <a class="btn" href="/jobs/stale-close">Mark all stale listings Closed&hellip;</a> <span class="note">shows the list first</span></p>
+{% endif %}
+
+{% if dup_groups %}
+<p class="flash">{{ dup_groups }} group(s) of possible duplicate listings from earlier imports.
+  <a class="btn" href="/jobs/duplicates">Merge existing duplicates&hellip;</a> <span class="note">shows a preview first</span></p>
+{% endif %}
+
+{% if invites %}
+<section class="card">
+  <h2>Invites not linked to a listing <span class="note">({{ invites|length }})</span></h2>
+  <ul class="plain">
+  {% for i in invites %}
+    <li><span class="chip kind-{{ i.kind }}">{{ 'Assessment' if i.kind == 'assessment' else 'Interview' }}</span>
+      <strong>{{ i.company_label }}</strong>{% if i.title %} &middot; {{ i.title }}{% endif %}
+      {% for f in i.flags %}<span class="rb rb-warn">{{ f }}</span> {% endfor %}
+      {% if i.deadline %}<span class="dim">due {{ i.deadline_text_label }} <em class="rel-t">{{ i.countdown }}</em></span>
+      {% elif i.deadline_text %}<span class="dim">{{ i.deadline_text }}</span>
+      {% else %}<span class="dim">no deadline</span>{% endif %}
+      {% if i.link_safe %}<a href="{{ i.link_safe.url }}" target="_blank" rel="noopener noreferrer nofollow">open on {{ i.link_safe.host }}</a>{% endif %}
+      {% if i.emails|length > 1 %}<span class="dim">{{ i.emails|length }} emails:</span>
+        {% for e in i.emails %}<a class="dim" href="/thread/{{ e.thread_id }}">{{ loop.index }}</a>{% if not loop.last %}, {% endif %}{% endfor %}
+      {% else %}<a class="dim" href="/thread/{{ i.thread_id }}">the email</a>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if not_imported %}
+<section class="card not-imported">
+  <h2>Alerts not imported <span class="note">({{ not_imported|length }})</span></h2>
+  <p class="note">These job-alert emails produced no listings: either their links go through a tracking redirector, which the app never follows or stores, or their layout was not recognised. Open the email yourself if you want to look at it. Other mail from job sites (profile views, posts, newsletters) is not listed here.</p>
+  <ul class="plain">
+  {% for a in not_imported %}
+    <li><a href="/thread/{{ a.thread_id }}">{{ a.subject }}</a>
+      <span class="rb rb-warn">{{ 'unverifiable links' if a.kind == 'unverifiable' else 'layout not recognised' }}</span>
+      <span class="dim">{{ a.reason }}</span>
+      {% if a.more %}<span class="dim">({{ a.more|length + 1 }} copies of this email:
+        {% for t in a.more %}<a href="/thread/{{ t }}">{{ loop.index + 1 }}</a>{% if not loop.last %}, {% endif %}{% endfor %})</span>{% endif %}</li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<table class="threads jobs-table">
+  <thead><tr><th>Role</th><th>Source</th><th>Fit</th><th>Status</th><th>Deadline</th><th>Emails</th></tr></thead>
+  <tbody>
+  {% for j in rows %}
+    <tr class="{{ 'closed-row' if j.status in ('rejected','closed') }}">
+      <td class="t-subject"><a href="/jobs/{{ j.id }}"><strong>{{ j.title }}</strong></a>
+        <span class="apply-cell">{{ apply_control(j, '/jobs') }}</span>
+        <div class="dim">{{ j.company or '(company unknown)' }}{% if j.location %} &middot; {{ j.location }}{% endif %}
+          {% if j.age_text %}&middot; <span class="{{ 'rb rb-warn' if j.stale else 'chip' }}" title="{{ 'Date of the alert email that brought it' if j.age_known else 'Imported then (the alert date is not known)' }}">{{ j.age_text }}{% if j.stale %}, may be closed{% endif %}</span>{% endif %}
+          {% if j.follow_up %}&middot; <span class="rb rb-warn" title="Applied {{ j.applied_text }}, no reply since">follow up</span>{% endif %}
+          {% if j.experience_text %}&middot; <span class="chip" title="Experience stated in the listing">{{ j.experience_text }}</span>{% endif %}
+          {% if j.app_email %}&middot; <span class="chip" title="This listing states an application email address">has email</span>{% endif %}
+          {% if j.flags %}&middot; <span class="rb rb-warn" title="Scam-style wording in the listing: {{ j.flags|join(', ') }}">check carefully</span>{% endif %}
+          {% if j.invite %}&middot; <span class="chip kind-{{ j.invite.kind }}">{{ 'Assessment' if j.invite.kind == 'assessment' else 'Interview' }} invite</span>{% endif %}</div></td>
+      <td>{{ j.source_label }}</td>
+      <td>{% if j.fit %}<span class="tag fit-{{ j.fit }} fit-badge">{{ j.fit_label }}</span>
+            <div class="fit-reason">{{ j.fit_reason }}</div>
+            {% if j.resume_tags %}<div class="dim">Resume: {{ j.resume_tags|join(', ') }}</div>{% endif %}
+            {% if j.score_stale %}<div class="dim">profile changed since</div>{% endif %}
+          {% elif j.score_status == 'unscored' %}<span class="rb rb-warn" title="{{ j.fit_reason }}">unscored</span>
+          {% else %}<span class="dim">not scored</span>{% endif %}</td>
+      <td>
+        <form method="post" action="/jobs/{{ j.id }}/status" class="inline status-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="next" value="/jobs">
+          <select name="status" aria-label="Status of {{ j.title }}">
+            {% for k, label in status_labels.items() %}<option value="{{ k }}" {% if j.status == k %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+          <button class="btn">Save</button>
+        </form></td>
+      <td class="nowrap">{% if j.deadline %}{{ j.deadline_text }}<div class="{{ 'overdue' if j.overdue else 'dim' }}"><em class="rel-t">{{ j.countdown }}</em></div>{% else %}<span class="dim">-</span>{% endif %}</td>
+      <td class="nowrap">{% if j.threads %}<a href="/jobs/{{ j.id }}">{{ j.threads }}</a>{% else %}<span class="dim">0</span>{% endif %}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="empty">{% if total %}No listings match these filters.{% else %}No listings yet. Use <em>Import from job-alert emails</em> (or run Check mail).{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}
