@@ -1,6 +1,6 @@
 """Backend of the apply package: checks every generated text before it is shown, stores it, regenerates on request.
 
-Honesty checks (in code, not trusted to the model):
+Honesty checks (in code, not trusted to the model; shared with outreach in agentco/jobs/honesty.py):
   * a technology / tool from a known vocabulary may only appear if it appears in your profile.md;
   * every item the writer lists in "claims" must appear in your profile;
   * "N years" of experience may only appear if your profile says it;
@@ -26,36 +26,10 @@ PARTS = {"cover_note": "Cover note", "why_role": "Why this role?", "why_hire": "
 WORDS = {"cover_note": (120, 180), "why_role": (60, 100), "why_hire": (60, 100)}
 LINKEDIN_MAX = 300
 
-# Technologies a job description often asks for. If one shows up in the generated text it must be in your profile.
-SKILL_TERMS = [
-    "Kubernetes", "K8s", "Docker", "Terraform", "Ansible", "Jenkins", "AWS", "Azure", "GCP", "Google Cloud", "Java",
-    "Spring Boot", "Kotlin", "Scala", "Golang", "Rust", "C++", "C#", ".NET", "Ruby", "Rails", "PHP", "Laravel",
-    "Objective-C", "React", "Angular", "Vue.js", "Node.js", "NodeJS", "Express.js", "Django", "Flask", "Next.js",
-    "TypeScript", "MongoDB", "PostgreSQL", "Postgres", "MySQL", "Redis", "Kafka", "RabbitMQ", "Apache Spark", "PySpark", "Hadoop",
-    "Airflow", "Snowflake", "Databricks", "Tableau", "Power BI", "Looker", "MS Excel", "Microsoft Excel", "PyTorch", "JAX", "Hugging Face",
-    "LangChain", "LlamaIndex", "Pinecone", "Weaviate", "Milvus", "FAISS", "Chroma", "MLflow", "Kubeflow", "SageMaker",
-    "Vertex AI", "OpenCV", "YOLO", "BERT", "GraphQL", "Microservices", "Selenium", "Figma", "Salesforce", "SAP",
-    "Elasticsearch", "Linux", "Bash", "R language", "MATLAB", "Fine-tuning", "LoRA", "RLHF", "CUDA",
-]
-_YEARS = re.compile(r"\b\d+\s*\+?\s*(?:years?|yrs?)\b", re.I)
-
-
-def _term_rx(term: str) -> re.Pattern:
-    return re.compile(r"(?<![\w.+#-])" + re.escape(term) + r"(?![\w+#])", re.I)
-
-
-def _in_profile(term: str, profile_text: str) -> bool:
-    return bool(_term_rx(term).search(profile_text))
-
-
-def word_count(text: str) -> int:
-    return len(re.findall(r"[^\s]+", text or ""))
-
-
-def skills_text(profile_text: str) -> str:
-    """The profile WITHOUT its "Score HIGH" / "Score LOW" sections: those describe roles you want, not skills you have
-    (a profile that wants "ML roles using TensorFlow/PyTorch" does not say you know PyTorch)."""
-    return re.sub(r"(?ims)^#+\s*score\b.*?(?=^#+\s|\Z)", "", profile_text)
+# The honesty checks live in agentco/jobs/honesty.py (shared with outreach). Re-exported here so existing callers keep
+# working unchanged.
+from agentco.jobs.honesty import (SKILL_TERMS, _YEARS, _in_profile, _term_rx, problems as honesty_problems,  # noqa: E402,F401
+                                  skills_text, word_count)
 
 
 def check(out, profile_text: str, tags: list[str]) -> tuple[dict | None, list[str]]:
@@ -84,18 +58,7 @@ def check(out, profile_text: str, tags: list[str]) -> tuple[dict | None, list[st
     else:
         tag = ""
     text = "\n".join(pkg.values())
-    for term in SKILL_TERMS:
-        if _term_rx(term).search(text) and not _in_profile(term, profile_text):
-            problems.append(f"mentions {term}, which is not in your profile")
-    flat = " ".join(profile_text.split()).lower()
-    for c in out["claims"]:
-        c = " ".join(c.split())
-        pieces = [p.strip(" ()") for p in re.split(r"\s*(?:/|,|\band\b|&|\+)\s*", c) if p.strip(" ()")]
-        if c and not all(re.search(r"(?<!\w)" + re.escape(p.lower()) + r"(?!\w)", flat) for p in pieces):
-            problems.append(f"claims {c!r}, which is not in your profile")
-    for m in set(_YEARS.findall(text)):
-        if " ".join(m.split()).lower() not in profile_text.lower():
-            problems.append(f"claims {m.strip()!r} of experience, which your profile does not say")
+    problems += honesty_problems(text, out["claims"], profile_text)
     if problems:
         return None, sorted(set(problems))
     return {**pkg, "resume_tag": tag, "claims": [" ".join(c.split()) for c in out["claims"] if c.strip()]}, []
