@@ -67,6 +67,18 @@ def test_sender_not_reachable_from_agent_modules():
     assert leaked == set(), f"agent-side modules can reach: {leaked}"
 
 
+def test_outreach_writer_cannot_reach_contacts_or_any_send_path():
+    """The outreach agent writes text only: it must not reach the outreach store / service (email addresses), the
+    contacts table, the approvals or the sender, nor the UI (which can create Gmail drafts)."""
+    g = _graph()
+    writer = {m for m in g if m.startswith("agentco.agents.outreach")}
+    assert "agentco.agents.outreach.writer" in writer
+    reach = _reachable(writer, g)
+    leaked = {m for m in reach if m in FORBIDDEN or m.startswith(("agentco.ui", "agentco.outreach")) or m == "agentco.contacts"}
+    assert leaked == set(), f"the outreach writer can reach: {leaked}"
+    assert "agentco.recipients" in _reachable({"agentco.outreach.service"}, g)        # the backend DOES reach the send side
+
+
 def test_scanner_actually_follows_imports():
     g = _graph()
     assert "agentco.agents.email.gmail_client" in _reachable({"agentco.agents.email.agent"}, g)

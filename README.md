@@ -9,6 +9,9 @@ A local-first email and job-alert assistant. It triages your Gmail, turns job-al
 - Scores fit with a model plus a rule layer on top (level, location, stack), and shows the reason.
 - Writes an apply package per job: resume pick, short cover note, answers, and a LinkedIn note. Claims are checked in code against your profile (no invented skills or years).
 - Tracks status (New, Applied, Closed) and follow-ups.
+- Outreach (agent 2): for a listing, writes a short honest email and LinkedIn note to a recruiter or hiring manager you
+  added yourself. The email becomes a Gmail draft you approve like any other; the LinkedIn note is copied by you.
+  One follow-up at most, never two first messages to one person within 7 days, 10 outreach emails a day.
 
 ## Safety design
 - The app never opens, fills in or submits a job application. Links are plain links.

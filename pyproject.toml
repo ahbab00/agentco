@@ -31,6 +31,7 @@ include = ["agentco*"]
 "agentco.memory" = ["schema.sql"]
 "agentco.agents.email" = ["*.md"]
 "agentco.agents.jobs" = ["*.md"]
+"agentco.agents.outreach" = ["*.md"]
 "agentco.ui" = ["templates/*.html", "static/*"]
 
 [tool.pytest.ini_options]

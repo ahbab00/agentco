@@ -309,10 +309,11 @@ def register(app, ctx: Ctx) -> None:
     def job_page(request: Request, listing_id: int):
         with ctx.store() as s:
             d = jobs_views.listing_detail(s, listing_id)
+            o = ctx.outreach_panel(s, d["id"]) if d else None
         if not d:
             raise HTTPException(404)
         return ctx.render(request, "job_detail.html", tab="jobtracker", j=d, pkg_state=package_state(listing_id),
-                          message=pop_message())
+                          message=pop_message(), o=o, lid=d["id"])
 
     @app.post("/jobs/import")
     def import_alerts():

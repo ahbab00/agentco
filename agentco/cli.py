@@ -66,9 +66,10 @@ def cmd_eval(args) -> int:
         from agentco.eval import run_eval
         rc = run_eval(Path(args.csv))
     if not args.skip_jobs:
-        from agentco.eval_jobs import run_job_eval, run_package_eval
+        from agentco.eval_jobs import run_job_eval, run_outreach_eval, run_package_eval
         rc = max(rc, run_job_eval())
         rc = max(rc, run_package_eval())
+        rc = max(rc, run_outreach_eval())
     return rc
 
 

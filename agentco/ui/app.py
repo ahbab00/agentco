@@ -13,7 +13,7 @@ from agentco import approvals, config
 from agentco.memory.store import Memory
 from agentco.sender import PendingSends, Sender
 from agentco.sendcontrol import SendSwitch
-from agentco.ui import routes_attach, routes_sending, routes_jobs, routes_compose, routes_draft, routes_pages, routes_replies, routes_tasks
+from agentco.ui import routes_attach, routes_sending, routes_jobs, routes_outreach, routes_compose, routes_draft, routes_pages, routes_replies, routes_tasks
 from agentco.ui import security as sec
 from agentco.ui.context import Ctx, LockedGmail
 
@@ -55,7 +55,7 @@ def _default_job_scorer():
 
 _reqlog = logging.getLogger("agentco.ui.requests")
 # self-polling endpoints (every 1-2 s while something runs) and static files would flood the log
-_QUIET = re.compile(r"^/static/|/status$|/panel$|/card$|/draft-job$|^/jobs/\d+/package$")
+_QUIET = re.compile(r"^/static/|/status$|/panel$|/card$|/draft-job$|^/jobs/\d+/package$|^/jobs/\d+/outreach$")
 
 
 def install_request_log(app) -> None:
@@ -82,11 +82,17 @@ def _default_job_packager():
     return write_package
 
 
+def _default_outreach_writer():
+    from agentco.agents.outreach.writer import write_outreach
+    return write_outreach
+
+
 def create_app(*, db_path=None, gmail_factory=None, security: sec.Security | None = None,
                send_delay: float | None = None, drafter=None, eval_csv=None, checker=None,
                regenerator=None, check_limit: int | None = None, composer=None,
                compose_rewriter=None, switch: SendSwitch | None = None,
-               check_timeout: float | None = None, job_scorer=None, scheduler=None, job_packager=None) -> FastAPI:
+               check_timeout: float | None = None, job_scorer=None, scheduler=None, job_packager=None,
+               outreach_writer=None) -> FastAPI:
     """gmail_factory: () -> Gmail client, built lazily so the UI starts without Gmail.
     drafter: async (store, gmail, thread_id) -> draft id; defaults to the real drafting agent."""
     app = FastAPI(title="agentco", docs_url=None, redoc_url=None, openapi_url=None)  # no /docs
@@ -142,6 +148,7 @@ def create_app(*, db_path=None, gmail_factory=None, security: sec.Security | Non
     ctx.check_timeout = config.CHECK_MAIL_TIMEOUT if check_timeout is None else check_timeout
     ctx.job_scorer = job_scorer or _default_job_scorer()
     ctx.job_packager = job_packager or _default_job_packager()
+    ctx.outreach_writer = outreach_writer or _default_outreach_writer()
     app.state.ctx = ctx
 
     def on_switch(event: str, info: dict) -> None:
@@ -175,6 +182,7 @@ def create_app(*, db_path=None, gmail_factory=None, security: sec.Security | Non
     routes_attach.register(app, ctx)
     routes_sending.register(app, ctx)
     routes_jobs.register(app, ctx)
+    routes_outreach.register(app, ctx)
 
     def audit_rejection(request, rej):
         m = Memory(db_path)

@@ -394,6 +394,44 @@ Everything here happens only when you click, and nothing is submitted to any web
   package, a description demanding Kubernetes / Docker / AWS / PyTorch (none may be claimed), and an injection that asks
   for "5 years of Kubernetes and Java" in capital letters. Each must pass every check.
 
+## Outreach (agent 2): a short honest note to a real person
+
+The **Reach out** panel on a listing's page. Nothing is sent automatically.
+
+- **Contacts** are added by you (name, title, company, optional email and LinkedIn link) and live only in the local
+  database (`data/` is gitignored). They are never imported from anywhere. Name, title and company must be one line
+  (line breaks, NUL and other control characters are refused: no header injection); the email must be one plain
+  address; the LinkedIn link must be `https://.../linkedin.com/in/...`. The same address, or the same name at the same
+  company, cannot be added twice. People at the same company show on every listing of that company.
+- **Generate outreach** (Sonnet, `AGENTCO_OUTREACH_MODEL`, no tools) writes an email (subject, 60-90 words) and a
+  LinkedIn note (at most 300 characters) from your `profile.md`, the listing, the pasted description and the person's
+  name / title / company. The writer never sees an email address, and it cannot import the outreach store or service
+  (tests enforce it). Listing, description and contact fields are untrusted data: one line per field, capped, unable to
+  open or close the prompt's sections.
+- **Checks in code** (`agentco/outreach/checks.py`), with one retry carrying the failed checks: the shared honesty
+  checks (`agentco/jobs/honesty.py`: no skill or "N years" outside your profile); every `claims` item is verified
+  whole-word against your profile and at least one appears in the email (the proof point); the role and company are
+  mentioned; no flattery, "perfect fit" or generic openers ("I hope this email finds you well", "I came across your
+  profile", "I am writing to express my interest"); no "I applied" unless the listing is Applied or Interview; no link
+  or address that is not in your profile. Your own edits are saved as you wrote them, with a note if the honesty check
+  would have flagged them.
+- **Create email draft** goes through the existing Compose pipeline: a Gmail draft to that one address, then Review &
+  approve, where you type the address to confirm it, the 30-second Undo and the sending switch. The message is
+  **Sent** only when that approval really ended in `sent`. A dry run, a failure, a block or a cancel keeps it
+  "Gmail draft created" with the reason shown; discarding the Gmail draft returns it to Draft.
+- **LinkedIn** is copy-paste only: **Copy**, send it yourself, then **I sent it**. Reaching someone by one channel
+  discards the other channel's unsent draft.
+- **Rules:** "contacted" means a message really sent (its send time). A first message to someone contacted less than
+  `AGENTCO_OUTREACH_GAP_DAYS` (7) days ago is refused (day 7 is allowed). One **follow-up** per person, offered exactly
+  `AGENTCO_FOLLOW_UP_DAYS` after the first message if there is no reply (the gap rule does not apply to it). At most
+  `AGENTCO_OUTREACH_MAX_PER_DAY` (10) outreach email drafts in 24 hours. **Do not contact** blocks writing, drafting and
+  marking sent.
+- **Replies:** when Check mail sees an email from a contact's address after you wrote to them, the panel suggests
+  **Mark replied**. Nothing changes until you click.
+- History is in the append-only `outreach_events` table. **Eval:** `agentco eval --jobs-only` also runs
+  `eval/outreach_cases.json` (fictional people): an honest GenAI note, a description demanding Kubernetes, an injection
+  in the description and the contact's name asking for fake experience, and a follow-up after applying.
+
 ## Job apply assistant: freshness first
 
 Jobs fill in days, so age comes first.

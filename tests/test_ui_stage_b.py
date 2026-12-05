@@ -231,6 +231,9 @@ EXPECTED_POSTS = {
     "/jobs/duplicates/merge", "/jobs/score", "/jobs/{listing_id}/rescore",
     "/jobs/{listing_id}/description", "/jobs/{listing_id}/package", "/jobs/{listing_id}/apply-email", "/jobs/stale-close",
     "/jobs/{listing_id}/applied",
+    "/jobs/{listing_id}/outreach/contacts", "/outreach/contacts/{cid}/dnc", "/outreach/contacts/{cid}/generate",
+    "/outreach/messages/{mid}/save", "/outreach/messages/{mid}/email-draft", "/outreach/messages/{mid}/linkedin-sent",
+    "/outreach/messages/{mid}/discard", "/outreach/messages/{mid}/replied", "/outreach/messages/{mid}/no-reply",
 }
 
 
@@ -239,7 +242,7 @@ def test_every_post_route_requires_csrf(tmp_path):
     posts = {r.path for r in client.app.routes if "POST" in (getattr(r, "methods", None) or set())}
     assert posts == EXPECTED_POSTS, "a POST route was added/removed: update EXPECTED_POSTS and its tests"
     for path in posts:
-        url = path.format(tid="abcdef12", approval_id=1, task_id=1, token="abc", vid=1, lib_id=1, listing_id=1)
+        url = path.format(tid="abcdef12", approval_id=1, task_id=1, token="abc", vid=1, lib_id=1, listing_id=1, cid=1, mid=1)
         assert client.post(url).status_code == 403, url
         assert client.post(url, data={"csrf": "nope"}).status_code == 403, url
         assert client.post(url, data={"csrf": sec.csrf_token()}, headers={"origin": "http://evil.com"}

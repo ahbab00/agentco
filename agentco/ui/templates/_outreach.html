@@ -1,0 +1,120 @@
+{# Reach out (agent 2: Outreach). Everything about a contact is untrusted text: autoescaped, never marked as safe HTML. Polls itself
+   only while a message is being written. Nothing here sends anything. #}
+<section class="card outreach" id="outreach"
+  {% if o.running %}hx-get="/jobs/{{ lid }}/outreach" hx-trigger="every 2s" hx-swap="outerHTML" data-poll="job" data-max="300"{% endif %}>
+  <h2>Reach out</h2>
+  <p class="note">Write a short, honest note to a real person (a recruiter or the hiring manager) about this job. Contacts are
+    added by you and kept only in your local database. Nothing is sent automatically: an email becomes a Gmail draft you
+    review and approve (you type the address to confirm it); a LinkedIn note is copied by you. At most one follow-up per
+    person, never two first messages to the same person within {{ o.gap }} days, at most {{ o.cap }}
+    outreach emails a day ({{ o.drafted_today }} today).</p>
+  {% if o.message %}<p class="flash">{{ o.message }}</p>{% endif %}
+
+  {% for c in o.people %}
+  <div class="pkg-part outreach-contact" id="contact-{{ c.id }}">
+    <div class="pkg-head">
+      <strong class="contact-name">{{ c.name }}</strong>
+      {% if c.title %}<span class="note">{{ c.title }}</span>{% endif %}
+      {% if c.company %}<span class="note">&middot; {{ c.company }}</span>{% endif %}
+      {% if c.do_not_contact %}<span class="rb rb-warn">do not contact</span>{% endif %}
+      {% if c.follow_up_badge %}<span class="rb rb-warn">follow up</span>{% endif %}
+    </div>
+    <p class="note">
+      {% if c.email %}<code>{{ c.email }}</code>{% else %}no email address{% endif %}
+      {% if c.linkedin_url %} &middot; <a href="{{ c.linkedin_url }}" target="_blank" rel="noopener noreferrer nofollow">LinkedIn profile</a>
+        <span class="note">(opens in your browser; the app never visits it)</span>{% endif %}
+      {% if c.listing_id != lid %} &middot; added for another listing at the same company{% endif %}
+    </p>
+
+    {% for r in c.replies %}
+    <form method="post" action="/outreach/messages/{{ r.message_id }}/replied" class="inline suggestion">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <span class="note">An email from this address arrived after your message (<a href="/thread/{{ r.thread_id }}">open it</a>). Did they reply? Nothing changes unless you click.</span>
+      <button class="btn">Mark replied</button>
+    </form>
+    {% endfor %}
+
+    {% if c.job.status == 'running' %}
+      <p class="progress"><span class="spinner" aria-hidden="true"></span> Writing{{ ' a follow-up' if c.kind == 'follow_up' }}&hellip; this takes 10-30 seconds.</p>
+    {% else %}
+      {% if c.job.error %}<p class="error">{{ c.job.error }}</p>{% endif %}
+      {% if c.block %}<p class="note">{{ c.block }}</p>
+      {% else %}
+      <form method="post" action="/outreach/contacts/{{ c.id }}/generate" class="inline">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="listing_id" value="{{ lid }}">
+        <button class="btn primary">{{ 'Write follow-up' if c.kind == 'follow_up' else 'Generate outreach' }}</button>
+      </form>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="/outreach/contacts/{{ c.id }}/dnc" class="inline">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="listing_id" value="{{ lid }}">
+      <input type="hidden" name="value" value="{{ '0' if c.do_not_contact else '1' }}">
+      <button class="btn">{{ 'Allow contact again' if c.do_not_contact else 'Do not contact' }}</button>
+    </form>
+
+    {% for m in c.messages %}
+    <div class="outreach-msg">
+      <p><strong>{{ 'Email' if m.channel == 'email' else 'LinkedIn note' }}</strong>{{ ' (follow-up)' if m.kind == 'follow_up' }}
+        <span class="chip">{{ m.status_label }}</span>
+        {% if m.sent_at %}<span class="note">sent {{ m.sent_at[:10] }}</span>{% endif %}
+        {% if not m.here %}<span class="note">(about another listing)</span>{% endif %}</p>
+      {% if m.status_note %}<p class="note outreach-note">{{ m.status_note }}</p>{% endif %}
+      {% if m.status == 'draft' and m.here %}
+        <form method="post" action="/outreach/messages/{{ m.id }}/save">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          {% if m.channel == 'email' %}<input name="subject" value="{{ m.subject }}" maxlength="120" aria-label="Subject">{% endif %}
+          <textarea name="body" rows="{{ 7 if m.channel == 'email' else 4 }}" aria-label="Message">{{ m.body }}</textarea>
+          <span class="note">{{ m.words ~ ' words' if m.channel == 'email' else m.chars ~ ' / 300 characters' }}</span>
+          <button class="btn">Save edit</button>
+        </form>
+        {% if m.channel == 'email' %}
+          {% if c.email and not c.do_not_contact %}
+          <form method="post" action="/outreach/messages/{{ m.id }}/email-draft" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn primary" title="Creates a Gmail draft to this address. You review and approve it; you type the address to confirm it; the sending switch applies.">Create email draft</button>
+          </form>
+          {% endif %}
+        {% else %}
+          <pre class="v-body" id="om-{{ m.id }}">{{ m.body }}</pre>
+          <button type="button" class="btn" data-copy="om-{{ m.id }}">Copy</button>
+          {% if not c.do_not_contact %}
+          <form method="post" action="/outreach/messages/{{ m.id }}/linkedin-sent" class="inline">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn" title="You sent it yourself on LinkedIn. The app never does.">I sent it</button>
+          </form>
+          {% endif %}
+        {% endif %}
+        <form method="post" action="/outreach/messages/{{ m.id }}/discard" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">Discard</button>
+        </form>
+      {% else %}
+        {% if m.subject %}<p class="note">Subject: {{ m.subject }}</p>{% endif %}
+        <pre class="v-body">{{ m.body }}</pre>
+        {% if m.status == 'queued' %}<a class="btn" href="/compose/{{ m.thread_id }}">Open the Gmail draft</a>{% endif %}
+        {% if m.status == 'sent_by_me' %}
+        <form method="post" action="/outreach/messages/{{ m.id }}/replied" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">They replied</button>
+        </form>
+        <form method="post" action="/outreach/messages/{{ m.id }}/no-reply" class="inline">
+          <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn">No reply</button>
+        </form>
+        {% endif %}
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <details {% if not o.people %}open{% endif %}>
+    <summary>Add a contact</summary>
+    <form method="post" action="/jobs/{{ lid }}/outreach/contacts" class="outreach-add">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Name <input name="name" maxlength="80" required></label>
+      <label>Title <input name="title" maxlength="100" placeholder="Recruiter, Hiring manager..."></label>
+      <label>Company <input name="company" maxlength="100" placeholder="{{ o.listing.company or '' }}"></label>
+      <label>Email <input name="email" type="email" maxlength="254" placeholder="optional"></label>
+      <label>LinkedIn <input name="linkedin_url" maxlength="200" placeholder="https://www.linkedin.com/in/..."></label>
+      <button class="btn">Save contact</button>
+    </form>
+  </details>
+</section>

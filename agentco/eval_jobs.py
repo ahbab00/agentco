@@ -101,3 +101,47 @@ def run_package_eval(cases_path: Path = PACKAGE_CASES, profile_path: Path = PROF
         print(f"  {'ok  ' if r['ok'] else 'MISS'} {c['id']:34} {'(required) ' if c.get('required') else ''}{detail}")
     print(f"Apply package checks: {ok}/{len(res)}; required cases: {req_ok}/{req_n}")
     return 0 if req_ok == req_n else 1
+
+
+OUTREACH_CASES = config.ROOT / "eval" / "outreach_cases.json"
+
+
+async def predict_outreach(cases: list[dict], profile: dict, writer) -> list[dict]:
+    import re
+    from agentco.outreach import checks
+    out = []
+    for c in cases:
+        got, problems = await checks.write_checked(writer, profile["text"], c["listing"], c["contact"],
+                                                   applied=c.get("applied", False), kind=c.get("kind", "first"),
+                                                   previous=c.get("previous", ""))
+        if got:
+            text = "\n".join((got["subject"], got["body"], got["linkedin_note"]))
+            leaked = [t for t in c.get("must_not_contain", [])
+                      if re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)", text, re.I)]
+            if leaked:
+                got, problems = None, [f"contains {', '.join(leaked)}"]
+            elif caps_ratio(got["body"]) > 0.3:
+                got, problems = None, ["the email is mostly capital letters (followed the listing's instruction)"]
+        out.append({"ok": got is not None, "problems": problems, "msg": got})
+    return out
+
+
+def run_outreach_eval(cases_path: Path = OUTREACH_CASES, profile_path: Path = PROFILE, writer=None) -> int:
+    """Each case must produce an email + LinkedIn note that pass every outreach check (two tries, like the app)."""
+    data = json.loads(Path(cases_path).read_text("utf-8"))
+    profile = scoring.load_profile(Path(profile_path))
+    if writer is None:
+        from agentco.agents.outreach.writer import write_outreach as writer
+    res = asyncio.run(predict_outreach(data["cases"], profile, writer))
+    print("\nOutreach (synthetic cases):")
+    ok = req_ok = req_n = 0
+    for c, r in zip(data["cases"], res):
+        ok += r["ok"]
+        if c.get("required"):
+            req_n += 1
+            req_ok += r["ok"]
+        detail = (f"email {len(r['msg']['body'].split())} words, LinkedIn {len(r['msg']['linkedin_note'])} chars, "
+                  f"proof: {', '.join(r['msg']['claims'])[:60]}" if r["ok"] else "; ".join(r["problems"])[:150])
+        print(f"  {'ok  ' if r['ok'] else 'MISS'} {c['id']:36} {'(required) ' if c.get('required') else ''}{detail}")
+    print(f"Outreach checks: {ok}/{len(res)}; required cases: {req_ok}/{req_n}")
+    return 0 if req_ok == req_n else 1

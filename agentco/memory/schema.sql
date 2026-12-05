@@ -278,3 +278,53 @@ CREATE TABLE IF NOT EXISTS job_packages (
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+
+-- Agent 2 (Outreach): people YOU added by hand for a listing (recruiters, hiring managers). Local database only; never
+-- imported from anywhere. Name / title / company are untrusted text (escaped on every page, inert data for the writer).
+CREATE TABLE IF NOT EXISTS outreach_contacts (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    listing_id     INTEGER REFERENCES job_listings(id),
+    name           TEXT NOT NULL,
+    title          TEXT NOT NULL DEFAULT '',
+    company        TEXT NOT NULL DEFAULT '',
+    email          TEXT,
+    linkedin_url   TEXT,
+    do_not_contact INTEGER NOT NULL DEFAULT 0,
+    source         TEXT NOT NULL DEFAULT 'manual' CHECK (source = 'manual'),
+    created_at     TEXT NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS ux_outreach_contact_email ON outreach_contacts(email) WHERE email IS NOT NULL;
+
+-- One row per channel of a written message. sent_at is set ONLY when it was really sent: an approval that ended in
+-- 'sent', or your "I sent it" for a LinkedIn note. Dry runs, failures, cancels and discarded drafts never set it.
+CREATE TABLE IF NOT EXISTS outreach_messages (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    contact_id    INTEGER NOT NULL REFERENCES outreach_contacts(id),
+    listing_id    INTEGER REFERENCES job_listings(id),
+    channel       TEXT NOT NULL CHECK (channel IN ('email','linkedin')),
+    kind          TEXT NOT NULL DEFAULT 'first' CHECK (kind IN ('first','follow_up')),
+    subject       TEXT NOT NULL DEFAULT '',
+    body          TEXT NOT NULL,
+    status        TEXT NOT NULL DEFAULT 'draft'
+                  CHECK (status IN ('draft','queued','sent_by_me','replied','no_reply','discarded')),
+    status_note   TEXT NOT NULL DEFAULT '',
+    thread_id     TEXT,                    -- the Gmail draft's thread once you clicked "Create email draft"
+    sent_at       TEXT,
+    follow_up_due TEXT,
+    created_at    TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_outreach_messages_contact ON outreach_messages(contact_id, status);
+
+-- Append-only history of outreach (contact added, written, drafted, sent, reply suggested...).
+CREATE TABLE IF NOT EXISTS outreach_events (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    contact_id INTEGER REFERENCES outreach_contacts(id),
+    message_id INTEGER REFERENCES outreach_messages(id),
+    kind       TEXT NOT NULL,
+    note       TEXT NOT NULL DEFAULT '',
+    at         TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS outreach_events_no_update BEFORE UPDATE ON outreach_events
+BEGIN SELECT RAISE(ABORT, 'outreach_events is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS outreach_events_no_delete BEFORE DELETE ON outreach_events
+BEGIN SELECT RAISE(ABORT, 'outreach_events is append-only'); END;

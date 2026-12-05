@@ -65,6 +65,7 @@ NOTICES = {
     "job_status_same": "That is already the status.",
     "job_linked": "Email linked to this listing.",
     "job_link_bad": "That does not look like a thread id.",
+    "outreach_draft": "Outreach email drafted. Review it, then Review & approve: you will type the address to confirm it. Nothing is sent before that.",
     "undo_expired": "Too late to undo that (or it was already undone).",
 }
 

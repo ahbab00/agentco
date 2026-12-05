@@ -93,5 +93,11 @@ JOBS_SCORE_BATCH = int(os.getenv("AGENTCO_JOBS_SCORE_BATCH", "60"))     # listin
 JOBS_PACKAGE_MODEL = os.getenv("AGENTCO_JOBS_PACKAGE_MODEL", DRAFT_MODEL)
 FOLLOW_UP_DAYS = int(os.getenv("AGENTCO_FOLLOW_UP_DAYS", "7"))
 
+# Outreach (agent 2): Sonnet writes the note; never two first messages to one person within GAP days; at most
+# MAX_PER_DAY outreach email drafts in 24 hours; one follow-up per person after FOLLOW_UP_DAYS without a reply
+OUTREACH_MODEL = os.getenv("AGENTCO_OUTREACH_MODEL", DRAFT_MODEL)
+OUTREACH_GAP_DAYS = int(os.getenv("AGENTCO_OUTREACH_GAP_DAYS", "7"))
+OUTREACH_MAX_PER_DAY = int(os.getenv("AGENTCO_OUTREACH_MAX_PER_DAY", "10"))
+
 # Freshness: listings whose alert is older than this many days show "may be closed" and sort after fresh ones
 JOBS_STALE_DAYS = int(os.getenv("AGENTCO_JOBS_STALE_DAYS", "7"))
