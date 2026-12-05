@@ -285,7 +285,7 @@ def test_vendored_htmx_matches_recorded_hash_and_is_documented():
     digest = hashlib.sha256((static / "htmx.min.js").read_bytes()).hexdigest()
     meta = (static / "htmx.VERSION.txt").read_text("utf-8")
     assert digest in meta and "2.0.11" in meta
-    readme = (ROOT / "README.md").read_text("utf-8")
+    readme = (ROOT / "docs" / "DETAILS.md").read_text("utf-8")
     assert digest in readme and "2.0.11" in readme                              # recorded in the README
 
 
